@@ -6,6 +6,7 @@
 > ⚠️ 分页有两种：`enableAutoPaging` 前台分页（`dataset` 传全量）；后台分页（默认）`dataset` 只传当前页，`recordCount` 传总数，`onPageChange` 里去请求。
 > ⚠️ 排序默认组件自己排（前台）；后台排序要 `disableEviewSort` + `onColumnSort(sortColumn, sortType)` 自己请求再换 `dataset`。
 > ⚠️ **行数据在 `row.rawData`（不是 `rowData`、不是 `row.xxx`）**：`render(cellValue, rowData, options, row, isEdit)` / `onRowExpend(row)` / `onRowClick(row)` 的 `row` 是表格内部包装对象，**真正的行数据在 `row.rawData`**（可能为 `undefined`）。第 2 参 `rowData` 类型是 `any[]`（数组，**不是行对象**）。单元格内取行字段一律写 `row.rawData?.xxx`；只用本格值的用第 1 参 `cell`。误用 `rowData` 当行对象、或误用 `row.xxx` 直接取字段 → 均为 undefined、整列空白（主值用 `cell` 的列看似正常，容易漏判）。`row.rawData` 不保证包含未在列定义中定义 `key` 的字段（如 `desc`、`views`），如需这些字段需从源数组通过 `dataset.find(d => d.id === row.rawData?.id)` 查找完整记录，并对属性访问加空值保护 `??`。
+> 📦 **导入路径**：业务代码统一 `import Table from '@/shared/Table'`（scaffold 预置包壳，默认导出）。包壳接受 antd 的 `size` prop（`'large' | 'middle' | 'small'`，默认 `'large'`；antd 源码里的 `size="default"` 与 `'large'` 等效，迁移时改写为 `'large'`），按档位映射行高（40/32/28）并在根节点挂 `evTable-custom <size>` 类；`className` 以外其余 props 原样透传给 `@nce/eview-react/Table`。直接从 `@nce/eview-react/Table` 导入则无 `size` prop（组件库原生 Table 无此 API，见 §5）。
 
 ## 1. 功能定位
 
@@ -71,6 +72,8 @@ type TableRow = any[] | Record<string, any>;
 ### 后台分页 + 后台排序
 
 ```tsx
+import Table from '@/shared/Table';   // scaffold 包壳（支持 antd size）；不要从 @nce/eview-react/Table 直接导入
+
 <Table
   columns={columns}
   dataset={rows}

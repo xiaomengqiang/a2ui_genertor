@@ -1,0 +1,34 @@
+/* base.css - 骨架自带的全局基础样式（开箱即用，不用改） */
+/* 配合 index.html 的 <body class="ev_no_wcag">：关闭非 eview-react 元素的焦点轮廓 */
+body.ev_no_wcag *:not([class^="eui*"]):focus {
+  outline: none !important;
+}
+
+.ev_button {
+  & > span[mode] {
+    margin-right: 0.25rem;
+  }
+  & > span:has(> svg[icon-plus-style]) {
+    margin-right: 0.25rem;
+    display: inline-block;
+    line-height: 0;
+  }
+}
+
+/* 走马灯移除内置高度 */
+.ev-carousel {
+  height: auto;
+}
+
+/* 抽屉自写底部操作栏 */
+.app-drawer-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--color-border-2);
+  background-color: var(--color-bg-2);
+}
