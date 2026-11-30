@@ -4,6 +4,7 @@
 > ⚠️ **导入名 `Carousel`**：`import Carousel from '@nce/eview-react/Carousel'`。
 > ⚠️ 内容通过 **children** 直接放元素，迁移时直接保留元素子项即可。
 > ⚠️ prop 改名：`autoplaySpeed`→`autoplayInterval`、`speed`→`transformTime`、`dots`→`indicator`、`arrows`→`hasArrows`、`afterChange`→`onChange(index)`、`infinite`→`repeat`；`initialSlide` 无对应（默认第 0 项）。
+> ⚠️ **默认值反向坑——`hasArrows`**：eview `hasArrows` 默认 `true`，而 antd `arrows` 默认 `false`。迁移时**不能省略** `hasArrows`——源 antd `<Carousel>` 未写 `arrows` 时（即默认 `false`），必须显式补 `hasArrows={false}`，否则产物会凭空多出左右箭头。只有源**显式写了** `arrows`（含 `arrows` / `arrows={true}`）时才写 `hasArrows`（或 `hasArrows={true}`）。
 
 ## 1. 功能定位
 
@@ -54,6 +55,13 @@ const [index, setIndex] = useState(0);
 <h3>{items[index].title}</h3>
 ```
 
+```tsx
+// ❌ 源 antd 未写 arrows（即默认 false）时省略 hasArrows：eview 默认 true 会凭空多出箭头
+// 源：<Carousel autoplay dots />           （arrows 缺省 = false）
+// 错： <Carousel autoplay indicator />
+// 对： <Carousel autoplay indicator hasArrows={false} />
+```
+
 ## 5. API 速查
 
 > 压缩自 `Carousel/types`。
@@ -66,7 +74,7 @@ const [index, setIndex] = useState(0);
 | `transformTime` | `number`，默认 `350` | 动画时间，毫秒（antd `speed`） |
 | `axis` | `'horizontal' \| 'vertical'`，默认 `horizontal` | 水平 / 垂直切换 |
 | `indicator` | `boolean`，默认 `true` | 指示器（antd `dots`） |
-| `hasArrows` | `boolean`，默认 `true` | 左右箭头（antd `arrows`） |
+| `hasArrows` | `boolean`，默认 `true` | 左右箭头（antd `arrows`）；⚠️ antd `arrows` 默认 `false`，源未写 `arrows` 时必须补 `hasArrows={false}` |
 | `repeat` / `allowTouch` | `boolean`，均默认 `true` | 重复播放（antd `infinite`）/ 手势拖动 |
 | `onChange` / `onClick` | `(index: number) => void` | 切换后 / 点击切换通知；参数是索引（antd `afterChange`） |
 | `id` / `className` / `style` | — | 最外层标识与样式 |

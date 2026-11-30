@@ -15,6 +15,11 @@ body.ev_no_wcag *:not([class^="eui*"]):focus {
   }
 }
 
+/* 走马灯移除内置高度 */
+.ev-carousel {
+  height: auto;
+}
+
 /* 抽屉自写底部操作栏 */
 .app-drawer-footer {
   position: sticky;

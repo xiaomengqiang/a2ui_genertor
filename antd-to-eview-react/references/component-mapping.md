@@ -71,7 +71,7 @@
 | `Popover` | `TipBox` | `trigger="click"`；`content` 自定义 |
 | `Popconfirm` | `MessageDialog type="confirm"` | `buttons={{ok,cancel}}` 对象；`isOpen` 受控 |
 | `Image` | 手写 | 无 Reference |
-| `Carousel` | `Carousel` | 内容通过 **children** 直接放元素；prop 改名：`autoplaySpeed`→`autoplayInterval`、`speed`→`transformTime`、`dots`→`indicator`、`arrows`→`hasArrows`、`afterChange`→`onChange(index)`、`infinite`→`repeat`；`initialSlide` 无对应（默认第 0 项）；见 [Carousel.md](components/Carousel.md) |
+| `Carousel` | `Carousel` | 内容通过 **children** 直接放元素；prop 改名：`autoplaySpeed`→`autoplayInterval`、`speed`→`transformTime`、`dots`→`indicator`、`arrows`→`hasArrows`、`afterChange`→`onChange(index)`、`infinite`→`repeat`；`initialSlide` 无对应（默认第 0 项）； **默认值反向坑**：eview `hasArrows` 默认 `true` 而 antd `arrows` 默认 `false`，源未写 `arrows` 时必须补 `hasArrows={false}`（否则凭空多出箭头）；见 [Carousel.md](components/Carousel.md) |
 | `Card` | 手写或 `Panel` | 见 [handwrite-templates.md](handwrite-templates.md) §1 |
 | `Timeline` | `Timeline`（`@/shared/Timeline` 手写） | 导入 `@/shared/Timeline`（scaffold 手写 antd v6 Timeline 兼容件，非 `@nce/eview-react`）；**API 兼容 antd Timeline，调用点近零改动**——`items`/`mode`（`left`/`right`/`alternate`，`left`/`right` 已废弃等价 `start`/`end`）/`reverse`/`pending`/`pendingDot`/`color`（预设 `blue`/`red`/`green`/`gray` + 自定义色值）/`dot`/`icon`/`Timeline.Item` 子元素形态均保留 antd 写法；暗色随 `<html>.dark` + palette token（`--gray-*`/`--blue-50`/`--red-*`/`--mint-*`）自动翻转，无需另写暗色 CSS；见 [Timeline.md](components/Timeline.md) |
 | `Comment` | 手写 | 无导出 |
