@@ -15,7 +15,10 @@ function defaultLoader(src) {
     return Promise.reject(new Error('[svg-icon] fetch is not available in this environment'));
   }
   const ICON_ORIGIN = 'https://octo.hdesign.huawei.com';
-  return fetch(src.slice(ICON_ORIGIN.length), { credentials: 'include' }).then((res) => {
+  // 仅当 src 是完整 origin URL（如 API 返回的 SVG 文件地址）时才剥成相对路径走 vite 代理；
+  // getIconInfo 接口本身是相对路径（/assetRepository/...），直接用，不能 slice。
+  const url = src.startsWith(ICON_ORIGIN) ? src.slice(ICON_ORIGIN.length) : src;
+  return fetch(url, { credentials: 'include' }).then((res) => {
     if (!res.ok) {
       throw new Error(`[svg-icon] load failed: ${res.status} ${res.statusText} (${src})`);
     }
