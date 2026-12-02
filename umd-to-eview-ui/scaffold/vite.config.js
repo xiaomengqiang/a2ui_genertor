@@ -14,6 +14,9 @@ function tildeImportPlugin() {
 }
 
 export default defineConfig({
+  define: {
+    global: 'globalThis',
+  },
   resolve: {
     alias: [
       {
