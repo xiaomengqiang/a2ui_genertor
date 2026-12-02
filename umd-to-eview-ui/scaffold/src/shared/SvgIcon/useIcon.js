@@ -20,7 +20,7 @@
 import { useEffect, useState } from 'react';
 // 直接从 core 引入，避免经 barrel(index.jsx) 形成循环依赖
 import { getIconBase64 } from './core/index.js';
-import { useTheme } from '@/theme/useTheme';
+import { useApp } from '@/context.jsx';
 
 // 无 color 时的默认色：跟随主题文本色（eview-ui aui3-1 规范值，可按设计 token 调）
 const SURFACE_TEXT = { light: '#191919', dark: '#DFDFDF' };
@@ -28,7 +28,7 @@ const SURFACE_TEXT = { light: '#191919', dark: '#DFDFDF' };
 const cache = new Map(); // `${name}|${color}|${size}|${type}` → base64 data URL
 
 export function useIcon(name, { size = 16, color, type } = {}) {
-  const { isDark } = useTheme();
+  const { isDark } = useApp();
   const resolved = color || (isDark ? SURFACE_TEXT.dark : SURFACE_TEXT.light);
   const key = `${name}|${resolved}|${size}|${type}`;
 
