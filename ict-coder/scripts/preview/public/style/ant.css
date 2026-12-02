@@ -736,6 +736,45 @@ input.ant-input.ant-input-sm {
 }
 .ant-select-multiple {
   font-size: var(--font-size-md);
+  height: 2rem;
+}
+.ant-select-multiple.ant-select-lg {
+  font-size: var(--font-size-md);
+  height: 2.5rem;
+}
+.ant-select-multiple.ant-select-lg .ant-select-selection-overflow-item-suffix {
+  min-height: 2rem;
+}
+.ant-select-multiple.ant-select-lg .ant-select-selection-wrap::after {
+  line-height: 2rem;
+}
+.ant-select-multiple.ant-select-lg .ant-select-selection-item {
+  height: 2rem;
+  line-height: 1.875rem;
+}
+.ant-select-multiple.ant-select-sm {
+  font-size: var(--font-size-base);
+  height: 1.75rem;
+}
+.ant-select-multiple.ant-select-sm .ant-select-selection-overflow-item-suffix {
+  min-height: 1.25rem;
+}
+.ant-select-multiple.ant-select-sm .ant-select-selection-wrap::after {
+  line-height: 1.25rem;
+}
+.ant-select-multiple.ant-select-sm .ant-select-selection-item {
+  height: 1rem;
+  line-height: 0.875rem;
+}
+.ant-select-multiple .ant-select-selection-item {
+  height: 1.5rem;
+  line-height: 1.375rem;
+}
+.ant-select-multiple .ant-select-selection-overflow-item-suffix {
+  min-height: 1.5rem;
+}
+.ant-select-multiple .ant-select-selection-wrap::after {
+  line-height: 1.5rem;
 }
 .ant-select-multiple .ant-select-content .ant-select-selection-item-remove {
   color: var(--color-icon-primary);
