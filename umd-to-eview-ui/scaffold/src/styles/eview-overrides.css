@@ -1,0 +1,12 @@
+/* eview-overrides.css - eview-ui 组件库自身类的补丁（库未内置的默认样式） */
+/* 本文件针对 eview-ui 组件库的 .eui_* 类做全局覆盖，非 token/主题层；check-css 排除 src/styles/，不触发 ev_ 类名告警 */
+/* 必须在 @cloudsop/eview-ui/style/*.less 之后加载（main.jsx 中排在最后），同特异性下后加载者胜出 */
+
+/* drawer 组件 默认高度 100% */
+.eui_drawer_container.right,
+.eui_drawer_container.left {
+  height: 100%;
+}
+.eui_drawer_entity_wrapper .eui_drawer_container .eui_drawer_body {
+  overflow: auto;
+}

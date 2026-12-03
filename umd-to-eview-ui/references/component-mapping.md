@@ -31,7 +31,7 @@
 | `AutoComplete` | `InputSelect` | `@cloudsop/eview-ui/InputSelect` | 可输入任意值：`showCustomInput={true}`（默认 false，不传则拒绝非 options 值）+ `onInputChange(value)`；`onChange(value, oldValue)` 两参；**无 placeholder prop**（仅原生透传，需外层处理） |
 | `Cascader` | 手写 | — | 无对应（`CategoryInput` 是下拉+输入框组合，不是级联）；见 §2 |
 | `TreeSelect` | `TreeSelect` | `@cloudsop/eview-ui/TreeSelect` | `treeData`→`treeProps.data`；节点 `title`→`text`、`key`→`id` |
-| `Checkbox` | `Checkbox` | `@cloudsop/eview-ui/Checkbox` | `onChange(value, checked, event, additionalData)` 四参 |
+| `Checkbox` | `Checkbox` | `@cloudsop/eview-ui/Checkbox` | **不支持 children**——antd children 转 `label`（支持富文本 ReactNode）；`onChange(value, checked, event, additionalData)` 四参 |
 | `Checkbox.Group` | `CheckboxGroup` | `@cloudsop/eview-ui/CheckboxGroup` | `data=[{text,value}]`；`value[]`；**compound——见下方成员拆解** |
 | `Radio` | `Radio` | `@cloudsop/eview-ui/Radio` | `onChange(value, event)` |
 | `Radio.Group` | `RadioGroup` | `@cloudsop/eview-ui/RadioGroup` | `data=[{text,value}]`；**compound——见下方成员拆解** |

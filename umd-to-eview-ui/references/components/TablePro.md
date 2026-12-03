@@ -8,7 +8,7 @@
 
 | antd 写法 | eview 写法 | 迁移要点                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | --------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Table`   | `TablePro` | API 同构度高：`rowKey`（默认 'key'）/`columns[].dataIndex`/`render(text, record, pageIndex, index)`/`sorter`/`fixed`（left/right，IE 无效）均保留 antd 形态；`dataSource`→**`dataset`**；`pagination` 对象（**设 `false` 不分页**，否则传 Paging props + `recordCount`）；`rowSelection`→**`selection` 对象**（`type:'checkbox'/'radio'`/`selectedRowKeys`/`onChange(selectedRowKeys, selectedRows)`/`onSelect`）；`onChange(currentDataset, changeEvent)`（分页/排序/筛选变化）；`expandable`→**`expansion` 对象**（`expandedRowRender`/`childrenColumnName` 默认 'children'）；**`columnResizable` 默认 true**（列宽拖拽，antd 默认无——不需要要显式 false）；排序词 `ascend`/`descend` 与 antd 一致（`sortOrderList=['ascend','descend']`）；`disabelCheckAssociated` 拼写注意（父子勾选关联）；斑马纹 `enableZebraCrossing` 默认 false（同 antd）；** 单元格编辑（`setRowEditable`）/ScrollTable/VirtualizedTable 场景 **——查 TablePro 对应能力，无则手写；树表用独立组件 `TreeTable` |
+| `Table`   | `TablePro` | API 同构度高：`rowKey`（默认 'key'）/`columns[].dataIndex`/`render(text, record, pageIndex, index)`/`sorter`/`fixed`（left/right，IE 无效）均保留 antd 形态；`dataSource`→**`dataset`**；`pagination` 对象（**设 `false` 不分页**，否则传 Paging props + `recordCount`）；`rowSelection`→**`selection` 对象**（`type:'checkbox'/'radio'`/`selectedRowKeys`/`onChange(selectedRowKeys, selectedRows)`/`onSelect`）；`onChange(currentDataset, changeEvent)`（分页/排序/筛选变化）；`expandable`→**`expansion` 对象**（`expandedRowRender`/`childrenColumnName` 默认 'children'）；**`columnResizable` 默认 true**（列宽拖拽，antd 默认无——不需要要显式 false）；排序词 `ascend`/`descend` 与 antd 一致（`sortOrderList=['ascend','descend']`）；`disabelCheckAssociated` 拼写注意（父子勾选关联）；斑马纹 `enableZebraCrossing` 默认 false（同 antd）；**`sorter` 列必须带 `dataIndex`**（eview-ui TablePro 把 dataIndex 作排序标识，缺则页面报错；antd 允许 sorter 列无 dataIndex 按整行排序，迁移须补）；迁移时给每个 `sorter` 列补 `dataIndex`（可用列 `key` 作值），或该列无需排序则去掉 `sorter`（见下方「筛选和排序」迁移要点）；** 单元格编辑（`setRowEditable`）/ScrollTable/VirtualizedTable 场景 **——查 TablePro 对应能力，无则手写；树表用独立组件 `TreeTable` |
 
 ## 如何使用
 
@@ -477,6 +477,16 @@ const selectedRowKeys = [0, 2];
 `sortOrderList: ['ascend' | 'descend']`改变每列可用的排序方式，切换排序时按数组内容依次切换，设置在 table props 上时对所有列生效。
 
 使用 `defaultSortOrder` 属性，设置列的默认排序顺序。
+
+> **迁移要点**：eview-ui TablePro 的 `sorter` 列必须带 `dataIndex`（组件内部把 `dataIndex` 作排序标识）。antd 允许 `sorter` 列不带 `dataIndex`（按整行 record 排序），迁移时给每个 `sorter` 列补 `dataIndex`（用列 `key` 作值即可——`sorter` 仍是 `(a, b) => ...` 按 record 排序，`dataIndex` 仅作标识，不影响排序逻辑）；若该列本就无需排序，直接去掉 `sorter`。
+
+```jsx
+// antd 源码：列带 sorter 但无 dataIndex（antd 合法，按 record 排序）
+{ title: "状态", key: "status", sorter: (a, b) => a.status - b.status, render: (v) => <Tag>{v}</Tag> }
+
+// eview-ui 迁移：补 dataIndex（用 key 作值），sorter 不变
+{ title: "状态", dataIndex: "status", key: "status", sorter: (a, b) => a.status - b.status, render: (v) => <Tag>{v}</Tag> }
+```
 
 ```jsx
 import TablePro from "eview-ui/TablePro";

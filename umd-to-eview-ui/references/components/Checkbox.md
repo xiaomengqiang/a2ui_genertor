@@ -13,7 +13,7 @@ Checkbox 中的提示气泡采用 Tooltip 实现，样式对应 Tooltip 样式�
 
 | antd 写法 | eview 写法 | 迁移要点 |
 |-----------|-----------|----------|
-| `Checkbox` | `Checkbox` | `label` prop（= antd children）；**`onChange(value, checked, event, additionalData)` 四参**（首参是 value 不是 event）；`indeterminate`→`halfChecked`；`labelPosition` 默认 `after`（文本在右，与 antd 一致，勿改） |
+| `Checkbox` | `Checkbox` | **Checkbox 不支持 children**——antd `<Checkbox>文本/富文本</Checkbox>` 的 children 一律转到 `label` prop（`label` 支持富文本 ReactNode）；**`onChange(value, checked, event, additionalData)` 四参**（首参是 value 不是 event）；`indeterminate`→`halfChecked`；`labelPosition` 默认 `after`（文本在右，与 antd 一致，勿改） |
 
 
 ## API
@@ -38,7 +38,7 @@ Checkbox 中的提示气泡采用 Tooltip 实现，样式对应 Tooltip 样式�
 | checkboxStyle | 通过自定义 style 的方式控制 checkbox 的图标尺寸以及颜色 | object |  |
 | labelClassName | 通过添加 class 的方式控制 label 的样式，以及 checkbox 与文本之间的间距 | string |  |
 | labelStyle | 通过添加 style 的方式控制 label 的样式，以及 checkbox 与文本之间的间距 | object |  |
-| label | 设置 Checkbox 的展示文本值 | string |  |
+| label | 设置 Checkbox 的展示文本值，支持富文本（字符串或 JSX/ReactNode，可放链接、带样式文本等） | string \| ReactNode |  |
 | tipText | 配置 Checkbox 气泡提示内容 | string |  |
 | tipData | 配置 Checkbox 气泡提示，参考 [Tooltip](/components/Tooltip/) | object | {} |
 | value | 设置 Checkbox 在数据库中存取的 value | any |  |
@@ -56,7 +56,6 @@ Checkbox 中的提示气泡采用 Tooltip 实现，样式对应 Tooltip 样式�
 | icon | 自定义图标 URL | string |  |
 | iconClassName | 通过添加 class 的方式自定义图标以及样式 | string |  |
 | iconStyle | 通过添加 style 的方式自定义图标以及样式 | object |  |
-| children | 自定义子内容 | ReactNode |  |
 | required | 设置是否为必填项 | boolean | false |
 | text | 设置文本内容（与 label 类似） | string |  |
 
@@ -84,6 +83,32 @@ const style = { margin: "20px" };
 }}/>
 <Checkbox value="1" label="Administrative" disabled={true} style={style}/>
 <Checkbox value="1" label="halfChecked" halfChecked={true} checked={true}/>
+```
+
+### 迁移：children 转 label（富文本）
+
+Checkbox 不支持 children，antd 中 `<Checkbox>children</Checkbox>` 的内容迁移时一律转到 `label` prop。`label` 支持富文本（ReactNode），可放纯文本、带样式文本、链接等。
+
+```jsx
+import Checkbox from "eview-ui/Checkbox";
+
+// antd 源码：children 作为复选框文本
+// <Checkbox onChange={...}>同意 <a href="/policy">用户协议</a></Checkbox>
+
+// eview-ui 迁移：children → label（富文本 ReactNode，用 Fragment 包裹多节点）
+<Checkbox
+  value="agree"
+  label={<>同意 <a href="/policy">用户协议</a></>}
+  onChange={(value, checked, event, additionalData) => {
+    // value 复选框 value, checked 选中状态
+  }}
+/>
+
+// 纯文本 label 直接传字符串
+<Checkbox value="1" label="记住我" />
+
+// 富文本：带样式/图标等节点同理放进 label
+<Checkbox value="2" label={<span style={{ color: "#0067D1" }}>高亮选项</span>} />
 ```
 
 ### 事件处理
