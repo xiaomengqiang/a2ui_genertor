@@ -234,7 +234,7 @@ B 类替换时读 <skill目录>/references/handwrite-templates.md；A 类按 ref
 
 **测试结果文件**（主 agent 判定依据）：`<目标工程根>/.eview-ui-migration-result.json`。
 
-**必跑脚本**（`node <skill目录>/scripts/check-X.cjs <目标工程根>`）：`check-imports.cjs`（硬 FAIL）；`check-select-options.cjs`（硬 FAIL）；`check-provider.cjs`（硬 FAIL）；`check-dark-mode.cjs`（硬 FAIL）；`check-visibility.cjs`（硬 FAIL）；`check-wizards.cjs`（硬 FAIL）；`check-crumbs.cjs`（硬 FAIL）；`check-chart-options.cjs`（硬 FAIL：残留 `setSimpleOption(` + `<Chart option>` 缺 `a2ui`/`theme`；advisory：静态 theme / option 外部变量）；`check-table-defaults.cjs`（advisory 须逐条回应）；`check-css.cjs`（advisory 须回应）；`check-token-drift.cjs`（token 值漂移硬 FAIL + advisory 须回应）；`check-menu.cjs`（advisory 须回应）；`npm install`（timeout=30000，内网源超时/失败记 SKIP 不判 FAIL）。
+**必跑脚本**（`node <skill目录>/scripts/check-X.cjs <目标工程根>`）：`check-imports.cjs`（硬 FAIL）；`check-select-options.cjs`（硬 FAIL）；`check-provider.cjs`（硬 FAIL）；`check-dark-mode.cjs`（硬 FAIL）；`check-visibility.cjs`（硬 FAIL）；`check-wizards.cjs`（硬 FAIL）；`check-crumbs.cjs`（硬 FAIL）；`check-rating-icon.cjs`（硬 FAIL：`<Rating>` 未传 `iconName`——应默认补 `iconName="star"`）；`check-chart-options.cjs`（硬 FAIL：残留 `setSimpleOption(` + `<Chart option>` 缺 `a2ui`/`theme`；advisory：静态 theme / option 外部变量）；`check-table-defaults.cjs`（advisory 须逐条回应）；`check-css.cjs`（advisory 须回应）；`check-token-drift.cjs`（token 值漂移硬 FAIL + advisory 须回应）；`check-menu.cjs`（advisory 须回应）；`npm install`（timeout=30000，内网源超时/失败记 SKIP 不判 FAIL）。
 
 **跳过**：`check-relative-imports.cjs`（步骤 4 已跑，读 `verification.relativeImports=PASS`）。
 
@@ -315,6 +315,7 @@ B 类替换时读 <skill目录>/references/handwrite-templates.md；A 类按 ref
 - **Menu 不传 selectable**：默认 false，点击无选中态
 - **TimePicker 传 dayjs/字符串**：`time` 是 `[时,分,秒]` 数字数组，传对象不渲染
 - **Rating 沿用 onChange**：事件名是 `onClick` 且 `event` 在前
+- **Rating 漏补 iconName**：antd `Rate` 默认渲染 star 字符，eview-ui `Rating` 的 `iconName` 默认为空、不传则不渲染图标——源未传 `character` 的 `<Rate>` 迁移后一律补 `iconName="star"`（源已传按其值映射）；**机器验证**：步骤 8 `check-rating-icon.cjs`（`<Rating>` 未传 `iconName` 即 FAIL）
 - **Spinner 混收无效值**：`onChange` 只在有效值触发，无效输入走 `onError`——漏接 onError 输入静默丢失
 - **拼写陷阱**：`separator`（正确英文）残留 = Crumbs 未迁移；`disabled` 全局替换成 `disable` = 误伤 Button/Select 等正确拼写组件
 - **DivMessage 渲染在父组件树**：通知触发父组件重渲染致输入组件失焦（TextField/Select 等输入组件的已知焦点竞争问题）——浮层抽离独立组件

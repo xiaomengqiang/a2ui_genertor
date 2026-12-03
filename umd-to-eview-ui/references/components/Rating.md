@@ -10,7 +10,7 @@
 
 | antd 写法 | eview 写法 | 迁移要点                                                                                                                                                                                                                            |
 | --------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Rate`    | `Rating`   | `count`→**`starCount`**；`allowHalf`→`half`；**`onChange`→`onClick(event, value)`（event 在前！且事件名是 onClick 不是 onChange）**；`allowClear` 默认 **false**（antd 默认 true）；`character`→`iconName`（字符串）；无 `tooltips` |
+| `Rate`    | `Rating`   | `count`→**`starCount`**；`allowHalf`→`half`；**`onChange`→`onClick(event, value)`（event 在前！且事件名是 onClick 不是 onChange）**；`allowClear` 默认 **false**（antd 默认 true）；`character`→`iconName`（字符串）；**默认补 `iconName="star"`**（antd `Rate` 默认渲染 star 字符；eview-ui `Rating` 的 `iconName` 默认为空、不传则不渲染图标，故源未显式传 `character` 时一律补 `iconName="star"`，源已传 `character` 按其值映射）；无 `tooltips` |
 
 ## API
 

@@ -38,7 +38,7 @@
 | `Radio.Button`/`Segmented` | `SelectCard` | `@cloudsop/eview-ui/SelectCard` | `data=[{text,value}]`；`onChange(value, event)`；禁用是 `disable`（不是 disabled）；**compound——见下方成员拆解** |
 | `Switch` | `Toggle` | `@cloudsop/eview-ui/Toggle` | `checked`→`toggled`；`onChange`→`onToggle(value)`；`disabled` 保留正确拼写 |
 | `Slider` | `DragInput` | `@cloudsop/eview-ui/DragInput` | `value` 永远是数组；`type="range"` 双滑块；`markIndexes` |
-| `Rate` | `Rating` | `@cloudsop/eview-ui/Rating` | **`onClick(event, value)`（event 在前，不是 onChange）** |
+| `Rate` | `Rating` | `@cloudsop/eview-ui/Rating` | **`onClick(event, value)`（event 在前，不是 onChange）**；**默认补 `iconName="star"`**（antd `Rate` 默认 star 字符，eview-ui `Rating` 不传 `iconName` 不渲染图标——源未传 `character` 一律补 `iconName="star"`，源已传按其值映射）；`count`→`starCount`；`allowHalf`→`half`；`allowClear` 默认 false（antd 默认 true） |
 | `DatePicker` | `DatePicker` | `@cloudsop/eview-ui/DatePicker` | `onChange(date, {moment, isDst, unix, utcTime})`；**compound——见下方成员拆解** |
 | `TimePicker` | `TimePicker` | `@cloudsop/eview-ui/TimePicker` | `time` 是数字数组 `[时,分,秒]`；`onChange(time: number[])`；`format` 小写 `hh:mm:ss` |
 | `Upload` | `FileUpload` | `@cloudsop/eview-ui/FileUpload` | 组件不发请求（`handleSubmit` 自己发）；`disable`（不是 disabled）；`onReload` 重传；`placeHolder`（大写 H） |

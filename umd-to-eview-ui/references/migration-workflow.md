@@ -252,6 +252,7 @@ export const ThemeProvider = ({ children }) => {
 | `check-visibility.cjs` | 显隐 prop 张冠李戴：Dialog/MessageDialog/Loader 用了 `visible=`/`display=`；Drawer/Tooltip 用了 `isOpen=`/`display=`；DivMessage 用了 `isOpen=`/`visible=` | 硬 FAIL |
 | `check-wizards.cjs` | Steps 残留形态（`current=`、`items=`、`Steps.Step`、`<Steps`）；Wizards `currentStep` 是数字下标直接量（疑似传了 index 非 data[].value） | 硬 FAIL |
 | `check-crumbs.cjs` | Breadcrumb 残留（`items=`/`<Breadcrumb`/`separator=` 正确英文残留——eview-ui 是 `seprator`）；Crumbs data 项 `href`/`path` 残留（应为 `url`） | 硬 FAIL |
+| `check-rating-icon.cjs` | `<Rating>` 未传 `iconName`（antd `Rate` 默认 star 字符；eview-ui `Rating` 不传 `iconName` 不渲染图标——应默认补 `iconName="star"`）；带 `{...props}` spread 的 `<Rating>` 跳过 | 硬 FAIL |
 | `check-chart-options.cjs` | 残留 `setSimpleOption(`（源 Chart 封装未替换为 `@nce/eview-react/Chart`）；每个 `<Chart option>` 缺 `a2ui: true`/`theme`（内联/变量/`...chartBase` 展开）；`theme` 静态字符串（非 `isDark` 派生） | `setSimpleOption` 残留 + option 缺 a2ui/theme 硬 FAIL；静态 theme / option 外部变量 advisory（须回应） |
 | `check-table-defaults.cjs` | TablePro 反向坑：`dataSource=` 残留（应 `dataset`）、`rowSelection=` antd 形态残留（应 `selection` 对象）、`columnResizable` 默认 true 未显式处理 | `dataSource` 硬 FAIL；其余 advisory（须逐条回应） |
 | `check-css.cjs` | 色值漂移（对照 `.umd-conversion.json` 的 `sourceCssColors` 快照，按文件+出现顺序配对）+ `.ev_` 类名 | advisory（须回应） |
@@ -287,6 +288,7 @@ export const ThemeProvider = ({ children }) => {
 - **§4.5 check-visibility**：JSX 扫描 `<Dialog`/`<DialogPro`/`<MessageDialog`/`<MessageDialogPro`/`<PopUpMenu`/`<Loader` 元素上 `visible=`/`display=`/`isShow=` → FAIL；`<Drawer`/`<Tooltip` 上 `isOpen=`/`display=` → FAIL；`<DivMessage`/`<Popup` 上 `isOpen=`/`visible=` → FAIL。
 - **§4.6 check-wizards**：`<Steps`/`Steps.Step` 残留、`<Wizards` 上 `items=` 残留、data 项 `title:`/`label:` 字段残留（AST 扫描，无 @babel/parser 时降级跳过并注明）→ 硬 FAIL；`currentStep={数字直接量或下标变量名}` → advisory（疑似传下标而非 `data[].value`，需人工确认）。
 - **§4.7 check-crumbs**：`separator=`（正确英文）残留 → FAIL；`<Breadcrumb`/`items=` → FAIL；`<Crumbs` data 项 `href:`/`path:` 字段 → FAIL。
+- **§4.13 check-rating-icon**：AST 扫描 `<Rating>` 开标签，未传 `iconName` prop → FAIL（RATING_ICON_MISSING——antd `Rate` 默认渲染 star 字符，eview-ui `Rating` 的 `iconName` 默认为空、不传则不渲染图标，故源未传 `character` 的 `<Rate>` 迁移后一律补 `iconName="star"`）。带 `{...props}` JSXSpreadAttribute 的 `<Rating>` 跳过（iconName 可能由 props 透传，静态不可判定，记 skipped 不判 FAIL）。
 - **§4.8 check-table-defaults**：`dataSource=` → FAIL（TablePro 用 dataset）；`rowSelection=` antd 形态残留 → advisory（应 `selection` 对象）；TablePro `columnResizable` 默认 true 未显式处理 → advisory（须回应「有意保留拖拽」或补 false）。旧 Table 的使用由 §4.1 check-imports 的 LEGACY_PRO_USED 拦截（导入即 FAIL）。
 - **§4.9 check-css**：对照快照按文件+出现顺序配对，COLOR_DRIFT（改值）/COLOR_ADDED/COLOR_DROPPED → advisory 须回应；`.ev_` 前缀类名 → advisory。自动排除 `src/styles/`（token 层）。
 - **§4.10 check-token-drift**：`sourceCssTokens` 快照里的 token 定义值漂移 → **硬 FAIL**；业务 CSS 引用未定义 token → advisory。
