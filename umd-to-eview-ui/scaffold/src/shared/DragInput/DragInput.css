@@ -1,0 +1,11 @@
+.euiDragInput-custom {
+    display: flex;
+}
+
+.euiDragInput-custom:where(.eui_drag_select_container) {
+    flex: 1;
+}
+
+.euiDragInput-custom:where(.eui_drag_select_container) :first-child {
+    flex: 1;
+}

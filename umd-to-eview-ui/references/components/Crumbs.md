@@ -11,7 +11,7 @@
 
 | antd 写法 | eview 写法 | 迁移要点 |
 |-----------|-----------|----------|
-| `Breadcrumb` | `Crumbs` | **`items`→`data`**；项 `{title, url?, enable?, icon?}`（`href`/`path`→**`url`**；**`enable: false` 不可点击**，默认 true）；**`separator`→`seprator`（官方拼错，将错就错，残留正确英文 separator 即未迁移）**；头部标题 `title`；`onClick(url, event)` 组件级（非每项）；**`<Breadcrumb.Item>` JSX 子元素形态→拍平 `data=[{title:'xxx'}]` 数组**；最后一项不传 `url` 即当前页 |
+| `Breadcrumb` | `Crumbs` | **导入走 `@/shared/Crumbs` 套壳**；**`items`→`data`**；项 `{title, url?, enable?, icon?}`（`href`/`path`→**`url`**；**`enable: false` 不可点击**，默认 true）；**`separator`→`seprator`（官方拼错，将错就错，残留正确英文 separator 即未迁移）**；头部标题 `title`；`onClick(url, event)` 组件级（非每项）；**`<Breadcrumb.Item>` JSX 子元素形态→拍平 `data=[{title:'xxx'}]` 数组**；最后一项不传 `url` 即当前页 |
 
 ## API
 
@@ -37,7 +37,7 @@
 基本属性设置
 
 ```jsx
-import Crumbs from "eview-ui/Crumbs";
+import Crumbs from "@/shared/Crumbs";
 
 const data = [
   { title: "Security", url: "#/Crumbs1" },
@@ -57,7 +57,7 @@ const data = [
 事件处理
 
 ```jsx
-import Crumbs from "eview-ui/Crumbs";
+import Crumbs from "@/shared/Crumbs";
 
 const data = [
   { title: "Security", url: "#/Crumbs" },
@@ -81,7 +81,7 @@ const data = [
 设置`data`中的`icon`可以设置图标
 
 ```jsx
-import Crumbs from "eview-ui/Crumbs";
+import Crumbs from "@/shared/Crumbs";
 
 // data 项 icon 收图片 url 字符串
 const data = [

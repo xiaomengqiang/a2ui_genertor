@@ -10,8 +10,8 @@
 
 | antd 写法        | eview 写法                  | 迁移要点                                                                                                                                                                                                                                                                                                                                                                              |
 | ---------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Input`          | `TextField`                 | `placeholder` 同名保留；**`onChange(value1, value2, event)`**（新值/旧值/事件，**首参是值**）；无 `prefix`/`suffix`/`addonBefore`/`addonAfter`（手写外层 div 组合）；`type` 仅 `text`/`password`（数字输入用 `format="number"`）；`validator(value, id, type) => {result, message}`；无 `size`/`defaultValue`（默认值转初始 `value` state）；ref：`getValue()`/`validate()`/`focus()` |
-| `Input.Password` | `TextField type="password"` | 加 `autoComplete="off"`（文档警告 BM 场景必传）                                                                                                                                                                                                                                                                                                                                       |
+| `Input`          | `TextField`                 | **导入走 `@/shared/TextField` 套壳**；`placeholder` 同名保留；**`onChange(value1, value2, event)`**（新值/旧值/事件，**首参是值**）；**`prefix`/`suffix` 由套壳支持（透传）**；`addonBefore`/`addonAfter` 仍无（手写外层 div 组合）；`type` 仅 `text`/`password`（数字输入用 `format="number"`）；`validator(value, id, type) => {result, message}`；无 `size`/`defaultValue`（默认值转初始 `value` state）；ref：`getValue()`/`validate()`/`focus()` |
+| `Input.Password` | `TextField type="password"` | **导入走 `@/shared/TextField` 套壳**；加 `autoComplete="off"`（文档警告 BM 场景必传）                                                                                                                                                                                                                                                                                                                                       |
 
 ## API
 
@@ -70,7 +70,7 @@
 ### 基本属性设置
 
 ```jsx
-import TextField from "eview-ui/TextField";
+import TextField from "@/shared/TextField";
 
 const labelStyle = { display: "block", paddingLeft: "0px" };
 
@@ -94,7 +94,7 @@ const validate = (value) => {
 ### 自动补全提示词设置
 
 ```jsx
-import TextField from "eview-ui/TextField";
+import TextField from "@/shared/TextField";
 
 const options0 = [
   { text: "China is big country", value: "1" },
@@ -121,7 +121,7 @@ const options0 = [
 ### 事件回调
 
 ```jsx
-import TextField from "eview-ui/TextField";
+import TextField from "@/shared/TextField";
 
 <TextField
   label="Event callback:"
@@ -142,7 +142,7 @@ import TextField from "eview-ui/TextField";
 ### Custom Validation
 
 ```jsx
-import TextField from "eview-ui/TextField";
+import TextField from "@/shared/TextField";
 import Button from "eview-ui/Button";
 
 const textFieldRef = React.useRef();
@@ -175,7 +175,7 @@ const validator = (value) => {
 ### Input Control validation
 
 ```jsx
-import TextField from "eview-ui/TextField";
+import TextField from "@/shared/TextField";
 
 const isCharacterAllowed = (value, id) => {
   // 返回 true 允许输入，false 拒绝；此处仅允许 0-9

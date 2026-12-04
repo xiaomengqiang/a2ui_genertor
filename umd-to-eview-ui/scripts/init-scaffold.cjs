@@ -4,7 +4,8 @@
 // 替代手动 cp -r + 手改两个字段，跨平台可用（不依赖 Unix cp）。
 //
 // scaffold 已是 eview-ui 形态（由 umd-to-antd-vite 的 scaffold + scaffold-eview-ui overlay 预合并而来，
-// @nce/eview-react 包壳已剔除，仅保留 src/shared/Icon 图标 shim 与 src/shared/Cascader 手写件）——
+// @nce/eview-react 包壳已剔除，仅保留 src/shared/SvgIcon 图标核心模块、src/shared/Cascader 手写件、
+// src/shared/Crumbs 套壳等 shared/ 适配件）——
 // 等价于原 umd-to-antd-vite `init-scaffold.cjs --profile eview-ui` 的产物。
 //
 // 用法：
@@ -108,7 +109,7 @@ console.log(`[init-scaffold] 拷贝完成: ${copiedCount} 个文件 -> ${resolve
 console.log(`[init-scaffold] package.json name = "${resolvedName}"`);
 console.log(`[init-scaffold] index.html title = "${resolvedTitle}"`);
 console.log('[init-scaffold] 已含：@cloudsop/eview-ui ^7.1.37 + @hui/design-token 依赖、.npmrc @cloudsop scope、ThemeProvider 黑白主题切换（src/theme）、body 首帧 eviewui_aui3_1_default + data-theme=default 防闪');
-console.log('[init-scaffold] 保留：src/shared/Icon（图标 shim）、src/shared/Cascader（手写 antd 兼容件）');
+console.log('[init-scaffold] 保留：src/shared/SvgIcon（图标核心模块）、src/shared/Cascader（手写 antd 兼容件）、src/shared/Crumbs（套壳）、src/shared/DragInput（套壳）、src/shared/TextArea（套壳）、src/shared/TextField（套壳）、src/shared/TreeSelect（套壳）');
 console.log('[init-scaffold] vite.config.js 已含 less 预处理配置（javascriptEnabled + TildeFileManager ~ 导入支持）；less 由 @cloudsop/eview-ui 传递依赖提供（无需显式 devDep）');
 console.log('[init-scaffold] TODO: main.jsx 的 eview-ui 全局样式 import 路径待内网确认（有占位注释，可能是 .less 文件）');
 console.log('[init-scaffold] TODO: .npmrc 的 @cloudsop scope 源路径按 @nce 同源推断，内网核对');

@@ -10,7 +10,7 @@
 
 | antd 写法        | eview 写法 | 迁移要点                                                                                                                              |
 | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `Input.TextArea` | `TextArea` | `onChange(value1, value2, event)`；`maxLength` 自带右下角计数（替代 `showCount`）；无 `autoSize`（用 `rows`/`cols`）；无 `allowClear` |
+| `Input.TextArea` | `TextArea` | **导入走 `@/shared/TextArea` 套壳**；`onChange(value1, value2, event)`；`maxLength` 自带右下角计数（替代 `showCount`）；无 `autoSize`（用 `rows`/`cols`）；无 `allowClear` |
 
 ## API
 
@@ -57,7 +57,7 @@
 ### 基本属性设置
 
 ```jsx
-import TextArea from "eview-ui/TextArea";
+import TextArea from "@/shared/TextArea";
 
 const labelStyle = { display: "block", paddingLeft: "0px" };
 
@@ -101,7 +101,7 @@ const labelStyle = { display: "block", paddingLeft: "0px" };
 ### 事件处理
 
 ```jsx
-import TextArea from "eview-ui/TextArea";
+import TextArea from "@/shared/TextArea";
 
 <TextArea
   label="Text field"
@@ -124,7 +124,7 @@ import TextArea from "eview-ui/TextArea";
 ### Custom Validation
 
 ```jsx
-import TextArea from "eview-ui/TextArea";
+import TextArea from "@/shared/TextArea";
 
 <TextArea
   label="Text field"

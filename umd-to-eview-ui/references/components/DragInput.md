@@ -11,7 +11,7 @@
 
 | antd 写法 | eview 写法 | 迁移要点 |
 |-----------|-----------|----------|
-| `Slider` | `DragInput` | **`value` 永远是数组**：`type="single"` 默认 `[min]`、`type="range"` 默认 `[min, min]`；`marks` 对象→**`markIndexes` 纯数字数组（要求递增）**；`onChange(value, changeValue)`；`range`→`type="range"`；**无 `disabled` prop**（需要时外层禁用处理）；`displayInput` 默认 true 显示输入框 |
+| `Slider` | `DragInput` | **导入走 `@/shared/DragInput` 套壳**；**`value` 永远是数组**：`type="single"` 默认 `[min]`、`type="range"` 默认 `[min, min]`；`marks` 对象→**`markIndexes` 纯数字数组（要求递增）**；`onChange(value, changeValue)`；`range`→`type="range"`；**无 `disabled` prop**（需要时外层禁用处理）；`displayInput` 默认 true 显示输入框 |
 
 ## API
 
@@ -53,7 +53,7 @@
 基本样例展示
 
 ```jsx
-import DragInput from 'eview-ui/DragInput';
+import DragInput from '@/shared/DragInput';
 
 // type: "single"（数值选择器）/ "range"（区间选择器）；value 永远是数组；markIndexes 要递增
 <DragInput
@@ -98,7 +98,7 @@ import DragInput from 'eview-ui/DragInput';
 Dyanamic Updating the Values
 
 ```jsx
-import DragInput from 'eview-ui/DragInput';
+import DragInput from '@/shared/DragInput';
 
 // 受控 value（数组）；onChange(value, changeValue)：value 是选中值数组
 <DragInput
@@ -123,7 +123,7 @@ import DragInput from 'eview-ui/DragInput';
 事件处理
 
 ```jsx
-import DragInput from 'eview-ui/DragInput';
+import DragInput from '@/shared/DragInput';
 
 // onChange(value, changeValue)：value 是选中值数组（含所有选中项）
 <DragInput

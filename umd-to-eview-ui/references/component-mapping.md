@@ -2,7 +2,7 @@
 
 > 本表是 antd→`@cloudsop/eview-ui` 的**聚合名表 + 导入路径 + 成员拆解**，供步骤 7 子 agent 改导入与 JSX 重命名时首选速查。
 > 机器版（每组件分类/keyDiffs + 逐文件改写清单）在 `.migration-plan-eui.json` 的 `migrationPlanEui` + `importRewrites`；本表是人读聚合，覆盖 compound 名成员拆解（机器按 import 名定不了子用法，须查本表）。
-> 导入规范：统一 `import X from '@cloudsop/eview-ui/X'` 子路径**默认**导入（官方文档示例里的 `eview-ui/X` 是简写，抄写必须补 `@cloudsop/` 前缀）。**Pro 优先**：Select→SelectPro、Table→TablePro、Modal→DialogPro、Modal.confirm→MessageDialogPro、Form→FormPro——旧版（Select/Table/Dialog/MessageDialog/Form）导入即违规。
+> 导入规范：统一 `import X from '@cloudsop/eview-ui/X'` 子路径**默认**导入（官方文档示例里的 `eview-ui/X` 是简写，抄写必须补 `@cloudsop/` 前缀）。**Pro 优先**：Select→SelectPro、Table→TablePro、Modal→DialogPro、Modal.confirm→MessageDialogPro、Form→FormPro——旧版（Select/Table/Dialog/MessageDialog/Form）导入即违规。**套壳组件**：部分组件走 `@/shared/<Name>` 套壳（`SPECIAL_IMPORTS` 自动路由）——当前：`Crumbs`、`DragInput`、`TextArea`、`TextField`、`TreeSelect`。
 > 完整 API 见各 `components/<Name>.md`；B 类手写模板见 [handwrite-templates.md](handwrite-templates.md)；三张横切速查表（拼写异常/回调签名/显隐 prop）见 [components/INDEX.md](components/INDEX.md) 文末。
 
 ## 通用
@@ -20,24 +20,24 @@
 
 | antd | eview-ui | 导入路径 | 关键差异 |
 |------|----------|---------|---------|
-| `Input` | `TextField` | `@cloudsop/eview-ui/TextField` | `onChange(value1, value2, event)` 首参是值；无 `allowClear`/`rules`/`onPressEnter`；**compound——见下方成员拆解** |
-| `Input.TextArea` | `TextArea` | `@cloudsop/eview-ui/TextArea` | `onChange(targetValue, value, event)`；`maxLength` 自带计数（替代 `showCount`）；无 `autoSize`/`allowClear` |
+| `Input` | `TextField` | `@/shared/TextField`（**套壳**） | **走 `@/shared/TextField` 套壳**（套壳支持 `prefix`/`suffix`，透传即可）；`onChange(value1, value2, event)` 首参是值；无 `allowClear`/`rules`/`onPressEnter`；**compound——见下方成员拆解** |
+| `Input.TextArea` | `TextArea` | `@/shared/TextArea`（**套壳**） | **走 `@/shared/TextArea` 套壳**；`onChange(targetValue, value, event)`；`maxLength` 自带计数（替代 `showCount`）；无 `autoSize`/`allowClear` |
 | `Input.Search` | `SearchInput` | `@cloudsop/eview-ui/SearchInput` | `onSearch` 值变化也触发（**需防抖**）；`onClear(value)`；`placeholder` 保留 |
-| `Input.Password` | `TextField type="password"` | `@cloudsop/eview-ui/TextField` | `autoComplete="off"` |
+| `Input.Password` | `TextField type="password"` | `@/shared/TextField`（**套壳**） | **走 `@/shared/TextField` 套壳**；加 `autoComplete="off"`（文档警告 BM 场景必传） |
 | `InputNumber` | `Spinner` | `@cloudsop/eview-ui/Spinner` | `onChange(value)` 只在有效值触发；`onError(value)` 接无效值；**`onBlur(value)`（值不是事件）** |
 | `Select` | `SelectPro` | `@cloudsop/eview-ui/SelectPro` | **Pro 优先**（旧 `Select` 弃用）；`options` 字段 `label`→`text`；**`optionRender` / `option[].icon` → `options[].node`（非 text，text 是 string）**；`placeholder` 同名；`onChange(value, options)` 两参；`mode` single/singleSearch/multiple/multiSearch |
 | `Select mode="multiple"/"tags"` | `MultipleSelect` | `@cloudsop/eview-ui/MultipleSelect` | 删 `mode`；`value` 数组；`onChange(value[], changeValue[], event)` 三参；`placeholder` 保留；`showSearch`→`searchable`；tags 的「输入新建」能力丢失，需业务自补 |
 | `Select showSearch` | `SelectPro mode="singleSearch"` | `@cloudsop/eview-ui/SelectPro` | `mode="singleSearch"` + `onInputChange(value, e)`（搜索时必填）；`placeholder` 保留；`onChange(value, options)` 两参；输入值可作选中值的 AutoComplete 场景才改用 `InputSelect` |
 | `AutoComplete` | `InputSelect` | `@cloudsop/eview-ui/InputSelect` | 可输入任意值：`showCustomInput={true}`（默认 false，不传则拒绝非 options 值）+ `onInputChange(value)`；`onChange(value, oldValue)` 两参；**无 placeholder prop**（仅原生透传，需外层处理） |
 | `Cascader` | 手写 | — | 无对应（`CategoryInput` 是下拉+输入框组合，不是级联）；见 §2 |
-| `TreeSelect` | `TreeSelect` | `@cloudsop/eview-ui/TreeSelect` | `treeData`→`treeProps.data`；节点 `title`→`text`、`key`→`id` |
+| `TreeSelect` | `TreeSelect` | `@/shared/TreeSelect`（**套壳**） | **走 `@/shared/TreeSelect` 套壳**；`treeData`→`treeProps.data`；节点 `title`→`text`、`key`→`id` |
 | `Checkbox` | `Checkbox` | `@cloudsop/eview-ui/Checkbox` | **不支持 children**——antd children 转 `label`（支持富文本 ReactNode）；`onChange(value, checked, event, additionalData)` 四参 |
 | `Checkbox.Group` | `CheckboxGroup` | `@cloudsop/eview-ui/CheckboxGroup` | `data=[{text,value}]`；`value[]`；**compound——见下方成员拆解** |
 | `Radio` | `Radio` | `@cloudsop/eview-ui/Radio` | `onChange(value, event)` |
 | `Radio.Group` | `RadioGroup` | `@cloudsop/eview-ui/RadioGroup` | `data=[{text,value}]`；**compound——见下方成员拆解** |
 | `Radio.Button`/`Segmented` | `SelectCard` | `@cloudsop/eview-ui/SelectCard` | `data=[{text,value}]`；`onChange(value, event)`；禁用是 `disable`（不是 disabled）；**compound——见下方成员拆解** |
 | `Switch` | `Toggle` | `@cloudsop/eview-ui/Toggle` | `checked`→`toggled`；`onChange`→`onToggle(value)`；`disabled` 保留正确拼写 |
-| `Slider` | `DragInput` | `@cloudsop/eview-ui/DragInput` | `value` 永远是数组；`type="range"` 双滑块；`markIndexes` |
+| `Slider` | `DragInput` | `@/shared/DragInput`（**套壳**） | **走 `@/shared/DragInput` 套壳**；`value` 永远是数组；`type="range"` 双滑块；`markIndexes` |
 | `Rate` | `Rating` | `@cloudsop/eview-ui/Rating` | **`onClick(event, value)`（event 在前，不是 onChange）**；**默认补 `iconName="star"`**（antd `Rate` 默认 star 字符，eview-ui `Rating` 不传 `iconName` 不渲染图标——源未传 `character` 一律补 `iconName="star"`，源已传按其值映射）；`count`→`starCount`；`allowHalf`→`half`；`allowClear` 默认 false（antd 默认 true） |
 | `DatePicker` | `DatePicker` | `@cloudsop/eview-ui/DatePicker` | `onChange(date, {moment, isDst, unix, utcTime})`；**compound——见下方成员拆解** |
 | `TimePicker` | `TimePicker` | `@cloudsop/eview-ui/TimePicker` | `time` 是数字数组 `[时,分,秒]`；`onChange(time: number[])`；`format` 小写 `hh:mm:ss` |
@@ -90,7 +90,7 @@
 | `Layout`/`Header`/`Sider`/`Content` | `Layout`（简单分栏）/ 手写 CSS（复杂骨架） | `@cloudsop/eview-ui/Layout` | `type` full/horizontal/vertical + `leftPanel`/`rightPanel`；固定栏目 `className="eui_layout_fix"` + 显式宽高；复杂骨架见 §1 |
 | `Menu mode="inline"`/默认垂直 | `Accordion` | `@cloudsop/eview-ui/Accordion` | `items`→`data`（`label`→`title`、`key`→`value`）；`selectedKeys`→`selectedValue`（单 string）；`onClick({key})`→`onClick(node)`（取 `node.value`）；**compound——见下方成员拆解** |
 | `Menu mode="horizontal"` | 手写横向菜单 | — | eview-ui 无横向菜单组件（不转 Accordion）；handwrite-templates.md 暂无对应模板；按源项目样式手写横向 `<ul><li>` + CSS（参考 §1 Layout header 思路） |
-| `Breadcrumb` | `Crumbs` | `@cloudsop/eview-ui/Crumbs` | `items`→`data`；项 `href`/`path`→`url`；`separator`→**`seprator`**（官方拼错，将错就错）；`<Breadcrumb.Item>` 子元素→拍平 `data=[{title}]` |
+| `Breadcrumb` | `Crumbs` | `@/shared/Crumbs`（**套壳**） | **走 `@/shared/Crumbs` 套壳**；`items`→`data`；项 `href`/`path`→`url`；`separator`→**`seprator`**（官方拼错，将错就错）；`<Breadcrumb.Item>` 子元素→拍平 `data=[{title}]` |
 | `Dropdown` | `Dropdown` | `@cloudsop/eview-ui/Dropdown` | antd 高度同构：`overlay`/`trigger`/`placement`；`menu={{items}}`→`overlay={<Menu>…Menu.Item/SubMenu…</Menu>}` children JSX（Dropdown/Menu 均无 `data` prop；items 拍平为 Menu 子元素） |
 | `Steps` | `Wizards` | `@cloudsop/eview-ui/Wizards` | `current`→`currentStep`（对应 `data[].value` 不是下标）；`items`→`data=[{text, value}]`；`onChange(current)`→`data` 项级 `onStepClick(index)`（挂每项 `data` 上，非组件级 prop） |
 | `Pagination` | `Paging` | `@cloudsop/eview-ui/Paging` | `recordCount` 必传；`onChange(page, pageSize)` 拆 `onPageChange`+`onPageSizeChange` |
@@ -109,10 +109,10 @@
 > `importRewrites[file].compoundFlags` 列出的 antd 名（Input/Checkbox/Radio/Modal/DatePicker/Tabs/Collapse/Menu）按本节定导入：import 名一样、但实际 JSX 子用法不同 → 导入不同 eview 组件。**必须同步重命名 JSX 标签与成员访问。**
 
 ### Input（`import { Input } from 'antd'`）
-- `<Input>` → `<TextField>` → `import TextField from '@cloudsop/eview-ui/TextField'`
-- `<Input.TextArea>` → `<TextArea>` → `import TextArea from '@cloudsop/eview-ui/TextArea'`（**不是 TextField**）
+- `<Input>` → `<TextField>` → `import TextField from '@/shared/TextField'`（**套壳**）
+- `<Input.TextArea>` → `<TextArea>` → `import TextArea from '@/shared/TextArea'`（**不是 TextField**；**套壳**）
 - `<Input.Search>` → `<SearchInput>` → `import SearchInput from '@cloudsop/eview-ui/SearchInput'`
-- `<Input.Password>` → `<TextField type="password">` → `import TextField from '@cloudsop/eview-ui/TextField'`（标签改 `<TextField type="password">`）
+- `<Input.Password>` → `<TextField type="password">` → `import TextField from '@/shared/TextField'`（**套壳**；标签改 `<TextField type="password">`）
 - `<InputNumber>` 不属 Input 成员，独立 → `Spinner`（叶子，机器可定）
 
 ### Checkbox（`import { Checkbox } from 'antd'`）
@@ -143,11 +143,20 @@
 - `<Menu mode="horizontal">` → 手写横向菜单（eview-ui 无横向菜单组件，不转 Accordion）
 - `<Menu.Divider>` → 菜单内分割线（手写 `<li role="separator">` 或 CSS）
 
-## 导入特例（4 个——照原文，机器 `importRewrites.addImports` 已含）
+## 导入特例（机器 `importRewrites.addImports` 已含，照生成结果导入）
+
+**形态特例（4 个，importPath 是完整语句，照原文）**：
 1. **Tab**：`import Tab, { TabItem } from '@cloudsop/eview-ui/Tab'`（TabItem 具名导出）
 2. **Panel**：`import PanelE from '@cloudsop/eview-ui/Panel'; const { Panel, PanelItem } = PanelE;`（**必须解构**，默认导出不是 Panel 本身）
 3. **GridLayout**：`import { Row, Col } from '@cloudsop/eview-ui/GridLayout'`（Row/Col 具名导出）
 4. **RangePicker**：`import DatePicker from '@cloudsop/eview-ui/DatePicker'; const { RangePicker } = DatePicker;`（RangePicker 是 DatePicker 静态属性，`<DatePicker.RangePicker>` 改 `<RangePicker>`）
+
+**套壳特例（importPath 是 `@/shared/<Name>` 路径，正常默认导入形态）**：
+5. **Crumbs**：`import Crumbs from '@/shared/Crumbs'`
+6. **DragInput**：`import DragInput from '@/shared/DragInput'`
+7. **TextArea**：`import TextArea from '@/shared/TextArea'`（compound 成员：`<Input.TextArea>`→`<TextArea>`，见下方 Input 成员拆解）
+8. **TextField**：`import TextField from '@/shared/TextField'`（compound 成员：`<Input>`→`<TextField>`、`<Input.Password>`→`<TextField type="password">`，见下方 Input 成员拆解；套壳支持 `prefix`/`suffix`）
+9. **TreeSelect**：`import TreeSelect from '@/shared/TreeSelect'`
 
 ## 横切速查表
 - **属性拼写异常**（seprator/disable/placeHolder/upLoadErrorMessage/disposeTimeOut/disabelCheckAssociated/...）：见 [components/INDEX.md](components/INDEX.md) 文末

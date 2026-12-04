@@ -10,7 +10,7 @@
 
 | antd 写法    | eview 写法   | 迁移要点                                                                                                                                                                                                                                                                                       |
 | ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TreeSelect` | `TreeSelect` | **组合式**：`treeProps`（**必传**，Tree 的 props 全部下钻）+ `selectBoxProps`（**不允许传 ref**）；无 treeData/value 一等 prop——antd `treeData`→`treeProps.data`、`onChange`→`treeProps.onCheck`（勾选模式）或 `treeProps.onSelect`；`treeNodeLabelProp` 无对应（用 `tagRenderer` 自定义显示） |
+| `TreeSelect` | `TreeSelect` | **导入走 `@/shared/TreeSelect` 套壳**；**组合式**：`treeProps`（**必传**，Tree 的 props 全部下钻）+ `selectBoxProps`（**不允许传 ref**）；无 treeData/value 一等 prop——antd `treeData`→`treeProps.data`、`onChange`→`treeProps.onCheck`（勾选模式）或 `treeProps.onSelect`；`treeNodeLabelProp` 无对应（用 `tagRenderer` 自定义显示） |
 
 ## API
 
@@ -32,7 +32,7 @@
 ### 基本属性设置
 
 ```jsx
-import TreeSelect from "eview-ui/TreeSelect";
+import TreeSelect from "@/shared/TreeSelect";
 
 const treeData = [
   {

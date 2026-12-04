@@ -1,0 +1,47 @@
+.euiTextField-custom {
+    min-width: 0;
+}
+
+.euiTextField-custom .eui_textField_input{
+    width: 100%;
+}
+
+.euiTextField-custom:where(:has(.prefix-wrapper)) {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+}
+
+.euiTextField-custom .prefix-wrapper {
+    line-height: 0;
+    position: absolute;
+    left: 0.6875rem;
+}
+
+.euiTextField-custom:where(:has(.prefix-wrapper)) .eui_textField {
+    width: 100%;
+}
+
+.euiTextField-custom:where(:has(.prefix-wrapper))  .aui3-1.aui3-1-eui-textField.prefix2  .eui_textField_input {
+    padding-left: 2.5rem;
+}
+
+.euiTextField-custom:where(:has(.suffix-wrapper)) {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+}
+
+.euiTextField-custom .suffix-wrapper {
+    line-height: 0;
+    position: absolute;
+    right: 0.6875rem;
+}
+
+.euiTextField-custom:where(:has(.suffix-wrapper)) .eui_textField {
+    width: 100%;
+}
+
+.euiTextField-custom:where(:has(.suffix-wrapper))  .aui3-1.aui3-1-eui-textField.prefix2  .eui_textField_input {
+    padding-right: 2.5rem;
+}

@@ -58,6 +58,16 @@ const SPECIAL_IMPORTS = {
   Col: 'import { Row, Col } from "@cloudsop/eview-ui/GridLayout"（具名导出）',
   GridLayout: 'import { Row, Col } from "@cloudsop/eview-ui/GridLayout"（具名导出）',
   RangePicker: 'import DatePicker from "@cloudsop/eview-ui/DatePicker"; const { RangePicker } = DatePicker;（RangePicker 是 DatePicker 静态属性，<DatePicker.RangePicker> 改 <RangePicker>）',
+  // 套壳：走 @/shared/Crumbs
+  Crumbs: '@/shared/Crumbs',
+  // 套壳：走 @/shared/DragInput
+  DragInput: '@/shared/DragInput',
+  // 套壳：走 @/shared/TextArea
+  TextArea: '@/shared/TextArea',
+  // 套壳：走 @/shared/TextField
+  TextField: '@/shared/TextField',
+  // 套壳：走 @/shared/TreeSelect
+  TreeSelect: '@/shared/TreeSelect',
 };
 
 // ref 特例：文档文件名 ≠ 组件名
