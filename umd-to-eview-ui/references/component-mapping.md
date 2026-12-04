@@ -2,7 +2,7 @@
 
 > 本表是 antd→`@cloudsop/eview-ui` 的**聚合名表 + 导入路径 + 成员拆解**，供步骤 7 子 agent 改导入与 JSX 重命名时首选速查。
 > 机器版（每组件分类/keyDiffs + 逐文件改写清单）在 `.migration-plan-eui.json` 的 `migrationPlanEui` + `importRewrites`；本表是人读聚合，覆盖 compound 名成员拆解（机器按 import 名定不了子用法，须查本表）。
-> 导入规范：统一 `import X from '@cloudsop/eview-ui/X'` 子路径**默认**导入（官方文档示例里的 `eview-ui/X` 是简写，抄写必须补 `@cloudsop/` 前缀）。**Pro 优先**：Select→SelectPro、Table→TablePro、Modal→DialogPro、Modal.confirm→MessageDialogPro、Form→FormPro——旧版（Select/Table/Dialog/MessageDialog/Form）导入即违规。**套壳组件**：部分组件走 `@/shared/<Name>` 套壳（`SPECIAL_IMPORTS` 自动路由）——当前：`Crumbs`、`DragInput`、`TextArea`、`TextField`、`TreeSelect`。
+> 导入规范：统一 `import X from '@cloudsop/eview-ui/X'` 子路径**默认**导入（官方文档示例里的 `eview-ui/X` 是简写，抄写必须补 `@cloudsop/` 前缀）。**Pro 优先**：Select→SelectPro、Table→TablePro、Modal→DialogPro、Modal.confirm→MessageDialogPro、Form→FormPro——旧版（Select/Table/Dialog/MessageDialog/Form）导入即违规。**套壳组件**：部分组件走 `@/shared/<Name>` 套壳（`SPECIAL_IMPORTS` 自动路由）——当前：`Crumbs`、`DragInput`、`TextArea`、`TextField`、`TreeSelect`、`Timeline`（手写 antd 兼容件）。
 > 完整 API 见各 `components/<Name>.md`；B 类手写模板见 [handwrite-templates.md](handwrite-templates.md)；三张横切速查表（拼写异常/回调签名/显隐 prop）见 [components/INDEX.md](components/INDEX.md) 文末。
 
 ## 通用
@@ -56,7 +56,7 @@
 | `Tag` | `Tag` | `@cloudsop/eview-ui/Tag` | 仅 ICT 3.1 |
 | `Card` | `Card` | `@cloudsop/eview-ui/Card` | `type` resource/detail/add |
 | `Card.Grid` | `CardGrid` | `@cloudsop/eview-ui/CardGrid` | |
-| `Timeline` | `TimeLine` | `@cloudsop/eview-ui/TimeLine` | 导出名大写 L |
+| `Timeline` | `Timeline` | `@/shared/Timeline`（**手写**） | **走 `@/shared/Timeline` 手写件**（非 `@cloudsop/eview-ui/TimeLine`）；API 兼容 antd Timeline，调用点近零改动——`items`/`mode`/`reverse`/`pending`/`color`/`dot`/`Timeline.Item` 子元素形态均保留 antd 写法；见 [Timeline.md](components/Timeline.md) |
 | `Progress` | `ProgressBar` | `@cloudsop/eview-ui/ProgressBar` | `percent`→`current` |
 | `Carousel` | `Carousel`（⛔） | `@cloudsop/eview-ui/Carousel` | Under Development，慎用 |
 | `Transfer` | `DoubleSelect` | `@cloudsop/eview-ui/DoubleSelect` | `items`/`selectedItems` 双数组 |
@@ -157,6 +157,7 @@
 7. **TextArea**：`import TextArea from '@/shared/TextArea'`（compound 成员：`<Input.TextArea>`→`<TextArea>`，见下方 Input 成员拆解）
 8. **TextField**：`import TextField from '@/shared/TextField'`（compound 成员：`<Input>`→`<TextField>`、`<Input.Password>`→`<TextField type="password">`，见下方 Input 成员拆解；套壳支持 `prefix`/`suffix`）
 9. **TreeSelect**：`import TreeSelect from '@/shared/TreeSelect'`
+10. **Timeline**：`import Timeline from '@/shared/Timeline'`（手写 antd v6 兼容件，非 `@cloudsop/eview-ui/TimeLine`；API 兼容 antd，调用点近零改动）
 
 ## 横切速查表
 - **属性拼写异常**（seprator/disable/placeHolder/upLoadErrorMessage/disposeTimeOut/disabelCheckAssociated/...）：见 [components/INDEX.md](components/INDEX.md) 文末

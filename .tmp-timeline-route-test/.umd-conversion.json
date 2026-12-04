@@ -1,0 +1,141 @@
+{
+  "skill": "umd-to-eview-react",
+  "sourceFile": "index.page.html",
+  "projectName": "tmp",
+  "antdComponents": {
+    "Timeline": [
+      "src/views/T.jsx"
+    ]
+  },
+  "antdIcons": [],
+  "iconCallSites": [],
+  "ipInputCallSites": {
+    "callSites": []
+  },
+  "chartCallSites": {
+    "callSites": []
+  },
+  "migrationPlan": [
+    {
+      "antd": "Timeline",
+      "category": "A",
+      "eview": "Timeline",
+      "importPath": "@/shared/Timeline",
+      "shellComponent": true,
+      "keyDiffs": "导入 @/shared/Timeline（scaffold 手写 antd v6 Timeline 兼容件，非 @nce/eview-react）；**API 兼容 antd Timeline，调用点近零改动**——items/mode（left/right/alternate，left/right 已废弃等价 start/end）/reverse/pending/pendingDot/color（预设 blue/red/green/gray + 自定义色值）/dot/icon/Timeline.Item 子元素形态均保留 antd 写法；暗色随 <html>.dark + palette token（--gray-*/--blue-50/--red-*/--mint-*）自动翻转，无需另写暗色 CSS；见 [Timeline.md](components/Timeline.md)",
+      "ref": "components/Timeline.md",
+      "files": [
+        "src/views/T.jsx"
+      ]
+    }
+  ],
+  "globalRef": {
+    "spellingAnomalies": [
+      {
+        "eview": "seprator",
+        "correct": "separator",
+        "component": "Crumbs"
+      },
+      {
+        "eview": "taggledChildren",
+        "correct": "toggledChildren",
+        "component": "Toggle"
+      },
+      {
+        "eview": "disable",
+        "correct": "disabled",
+        "component": "SelectCard/FileUpload/PopUpMenu",
+        "note": "仅这三组件用 disable；Toggle/Button/Checkbox/Radio 等仍用 disabled，勿误改"
+      },
+      {
+        "eview": "status",
+        "antd": "type",
+        "component": "Button"
+      },
+      {
+        "eview": "defaultLabel",
+        "antd": "placeholder",
+        "component": "Select",
+        "note": "仅 @/shared/Select 转 placeholder→defaultLabel；@/shared/InputSelect 与 @/shared/MultipleSelect 保留 placeholder，勿转 defaultLabel（见 InputSelect.md §反面示例）"
+      },
+      {
+        "eview": "toggled",
+        "antd": "checked",
+        "component": "Toggle"
+      },
+      {
+        "eview": "iconSize",
+        "antd": "size",
+        "component": "icon-plus"
+      }
+    ],
+    "callbackSignatures": [
+      {
+        "component": "TextField",
+        "signature": "onChange(value, oldValue, event)",
+        "note": "首参是值不是 event"
+      },
+      {
+        "component": "Select",
+        "signature": "onChange(value, oldValue, text, oldText, event)",
+        "note": "五参"
+      },
+      {
+        "component": "TextArea",
+        "signature": "onChange(targetValue, value, event)"
+      },
+      {
+        "component": "MultipleSelect",
+        "signature": "onChange(value[], changeValue[], event)"
+      },
+      {
+        "component": "SearchInput",
+        "signature": "onSearch(value)",
+        "note": "值变化也触发，需防抖"
+      },
+      {
+        "component": "Button",
+        "signature": "onClick(event, additionalData)",
+        "note": "第二参是业务数据"
+      },
+      {
+        "component": "Tab",
+        "signature": "onClick(index, title, event)",
+        "note": "不是 onChange"
+      },
+      {
+        "component": "Toggle",
+        "signature": "onToggle(value)"
+      },
+      {
+        "component": "Spinner",
+        "signature": "onChange(value)",
+        "note": "只在有效值触发"
+      },
+      {
+        "component": "Checkbox",
+        "signature": "onChange(value, checked, event, additionalData)"
+      },
+      {
+        "component": "Radio",
+        "signature": "onChange(value, event)",
+        "note": "参数顺序有冲突，用兼容写法"
+      },
+      {
+        "component": "DragInput",
+        "signature": "onChange(value[])",
+        "note": "value 永远是数组"
+      },
+      {
+        "component": "TreeSelector",
+        "signature": "onChange(value: string|string[], checkedKeys?)",
+        "note": "首参是 id"
+      },
+      {
+        "component": "DatePicker",
+        "signature": "onChange(dateString, date?, target?, dstDate?)",
+        "note": "首参是字符串非 dayjs 对象——与 antd (date, dateString) 顺序相反，须换序；range 模式 target 为 from/to；value 类型 dayjs→native Date 须 .toDate()"
+      }
+    ]
+  }
+}

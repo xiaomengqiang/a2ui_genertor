@@ -133,7 +133,6 @@ function MyCard() {
 | Tab | `icon`（TabItem） | `background-image: url()` |
 | Tree | `iconLeaf` / `iconLeafArr` / `iconExpanded` / `iconCollapsed` | 节点图标 URL |
 | TreeTable | `iconLeaf` / `iconExpanded` / `iconCollapsed` | 节点图标 URL |
-| TimeLine | `data[].icon` | `<img src>` |
 | Wizards | `customIcon` | URL |
 
 ### 二类：ReactNode 型 icon prop → `<SvgIcon>`
@@ -143,6 +142,7 @@ function MyCard() {
 | Menu.SubMenu | `icon?: React.ReactElement` | 直接作为子节点渲染 |
 | Menu.MenuItem | `icon` | **注意**：类型声明为 string，但实现是 `{icon}` 直接作为子节点渲染；传字符串会显示为文本，**实际应传 React 元素**（`<SvgIcon>`） |
 | PopUpMenu | `icon`（ReactNode）+ `iconUrl`（string 路径，已废弃） | `renderIcon` 先判 `React.isValidElement(icon)`，否则用 `iconUrl` 渲染 `<img>`——优先传 `<SvgIcon>` |
+| Timeline（`@/shared/Timeline` 手写） | `dot` / `icon`（ReactNode） | antd 兼容——`dot`/`icon` 直接作为节点图标渲染，传 `<SvgIcon>`（非 url 字符串） |
 
 ### 特例：SelectPro
 

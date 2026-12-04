@@ -54,7 +54,7 @@
 | Tag | [Tag.md](Tag.md) | 标签（Tag，仅 ICT 3.1） |
 | Card | [Card.md](Card.md) | 卡片（Card，type resource/detail/add） |
 | CardGrid | [CardGrid.md](CardGrid.md) | 卡片网格（Card.Grid） |
-| TimeLine | [TimeLine.md](TimeLine.md) | 时间线（Timeline，导出名大写 L） |
+| Timeline | [Timeline.md](Timeline.md) | 时间线（@/shared/Timeline 手写 antd 兼容件，非 eview-ui TimeLine） |
 | ProgressBar | [ProgressBar.md](ProgressBar.md) | 进度条（Progress，percent→current） |
 | Chart | [Chart.md](Chart.md) | 图表（HUI Charts / echarts；源 `assets/shared/chart.jsx` 套壳 → `@nce/eview-react/Chart`，option 必含 `a2ui:true`+`theme`） |
 | LabelField | —（见表单组） | Descriptions 键值行 |

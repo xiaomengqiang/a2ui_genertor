@@ -68,6 +68,8 @@ const SPECIAL_IMPORTS = {
   TextField: '@/shared/TextField',
   // 套壳：走 @/shared/TreeSelect
   TreeSelect: '@/shared/TreeSelect',
+  // 手写：走 @/shared/Timeline（antd v6 兼容件，非 @cloudsop/eview-ui/TimeLine）
+  Timeline: '@/shared/Timeline',
 };
 
 // ref 特例：文档文件名 ≠ 组件名
