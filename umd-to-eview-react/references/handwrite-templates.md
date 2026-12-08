@@ -1,6 +1,7 @@
 # 手写补位模板（antd 无对应组件）
 
-> 以下 antd 组件在 eview-react 中无直接对应或无 Reference，按 fallback-handwrite.md 第三层手写。
+> 以下 antd 组件在 eview-react 中无直接对应或无 Reference，按本文件模板手写。
+> **模板只覆盖 §1-§9 列出的组件**。映射表中标注「手写」但本文件无对应 § 的组件（Mentions、List、Skeleton、Image、Comment、Transfer、Affix、BackTop、Row/Col、Typography.Title/Text）均为 div/flex 级实现，**无固定模板——按 antd 语义手写 div + 源项目 CSS 变量 + `// TODO(eview-react)` 注释即可，不必找不存在的 §**。
 > 模板中的 CSS 变量沿用源项目的原始 token 体系（保留策略），不写死色值。
 > 类名用业务前缀 `app-`，可点击元素用 `<button type="button">`（仅限无 eview-react 对应组件时；可点击图标直接用 `<IconPlusIc* onClick={fn} title="…" />`，`IconButton` 已弃用，不得用原生 `<button>+<Icon>`）。
 > 以下示例用 `var(--*)` 表示源项目的 token——具体变量名按源项目实际使用替换。

@@ -55,7 +55,9 @@ if (!fs.existsSync(scaffoldDir)) {
 const skipDirs = new Set(['node_modules', '.git', 'dist']);
 
 if (fs.existsSync(resolvedTarget)) {
-  const entries = fs.readdirSync(resolvedTarget).filter(n => !skipDirs.has(n) && !n.startsWith('.'));
+  // 非空判定只忽略构建产物目录（node_modules/.git/dist）；.env 等隐藏文件是真实内容，
+  // 不能因为目录"只有隐藏文件"而被判空直接覆盖
+  const entries = fs.readdirSync(resolvedTarget).filter(n => !skipDirs.has(n) && n !== '.DS_Store');
   if (entries.length > 0 && !force) {
     console.error(`[init-scaffold] 目标目录非空: ${resolvedTarget}`);
     console.error(`[init-scaffold] 已有文件: ${entries.slice(0, 5).join(', ')}${entries.length > 5 ? ' ...' : ''}`);
@@ -100,7 +102,8 @@ if (fs.existsSync(pkgPath)) {
 const htmlPath = path.join(resolvedTarget, 'index.html');
 if (fs.existsSync(htmlPath)) {
   let html = fs.readFileSync(htmlPath, 'utf8');
-  html = html.replace(/<title>[^<]*<\/title>/, `<title>${resolvedTitle}</title>`);
+  // 替换值必须走函数形式：字符串形式下标题中的 $&/$'/$1 等会被 String.replace 特殊模式解释，写坏 index.html
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${resolvedTitle}</title>`);
   fs.writeFileSync(htmlPath, html, 'utf8');
 }
 

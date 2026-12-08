@@ -13,7 +13,7 @@ Panel 是折叠面板：多个 `PanelItem` 可同时展开或手风琴互斥，�
 | 长表单按区块折叠 | `Panel enableMultiExpand` + `PanelItem closable={false}` | antd `Collapse items` |
 | 每次只展开一块（手风琴） | `Panel enableMultiExpand={false}` | 多个 Panel |
 | 平级内容切换 | `Tab`（[Tab.md](Tab.md)） | Panel |
-| 不折叠的卡片区块 | `Card`（未覆盖）或手写卡片（fallback-handwrite §4.1） | Panel |
+| 不折叠的卡片区块 | `Card`（未覆盖）或手写卡片（[handwrite-templates.md](../handwrite-templates.md) §1） | Panel |
 
 ## 2. 事件与交互逻辑
 

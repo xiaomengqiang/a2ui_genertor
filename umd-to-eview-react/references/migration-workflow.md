@@ -10,7 +10,7 @@
 
 目标工程根必有 `.umd-conversion.json` 状态文件（本 skill 步骤 2 生成；本文档以下沿旧称「交接文件」）。
 
-**优先路径（`migrationPlan` 非 `null`，本 skill 步骤 5 `build-migration-plan.cjs` 已生成 enriched 版）**：直接读 `migrationPlan` 数组作为分类评估清单——每项已含 `antd` / `category`（A/B）/ `eview` / **`importPath`**（含 @/shared/ 包壳检测 + SHELL_COMPONENTS 硬编码兜底）/ **`shellComponent`** / **`keyDiffs`**（映射表完整原文，非一行摘要）/ `ref` / `files`。**A 类组件按 `ref` 读 `components/<Name>.md` 查完整 API，结合 `keyDiffs` + `importPath` 替换（`component-mapping.md` 无需读，`keyDiffs` 已含其差异摘要）**；仅 B 类按 `ref` 指引读对应 reference。**Chart 迁移行已由 `build-migration-plan.cjs` §2c 自动注入**（读 `chartCallSites.callSites` 非空时 push，category A、importPath `@nce/eview-react/Chart`、keyDiffs 含 `a2ui: true`/`theme` 补全提醒）——步骤 2 按 keyDiffs 改 import 路径 + 补 `a2ui`/`theme` 即可，无需手动发现 `<Chart>` 调用点。同时读 `globalRef`（`.umd-conversion.json` 顶层）获取静态拼写异常 + 回调签名速查表，跳过读 `component-mapping.md` 文末速查表。直接跳到 §0.4 用 `migrationPlan` 的 `category` 统计规划步骤 3 替换顺序（§0.2/§0.3 跳过）。
+**优先路径（`migrationPlan` 非 `null`，本 skill 步骤 5 `build-migration-plan.cjs` 已生成 enriched 版）**：直接读 `migrationPlan` 数组作为分类评估清单——每项已含 `antd` / `category`（A/B）/ `eview` / **`importPath`**（含 @/shared/ 包壳检测 + SHELL_COMPONENTS 硬编码兜底）/ **`shellComponent`** / **`keyDiffs`**（映射表完整原文，非一行摘要）/ `ref` / `files`。**A 类组件按 `ref` 读 `components/<Name>.md` 查完整 API，结合 `keyDiffs` + `importPath` 替换（`component-mapping.md` 无需读，`keyDiffs` 已含其差异摘要）**；仅 B 类按 `ref` 指引读对应 reference。**Chart 迁移行已由 `build-migration-plan.cjs` §2c 自动注入**（读 `chartCallSites.callSites` 非空时 push，category A、importPath `@nce/eview-react/Chart`、keyDiffs 含 `a2ui: true`/`theme` 补全提醒）——步骤 2 按 keyDiffs 改 import 路径 + 补 `a2ui`/`theme` 即可，无需手动发现 `<Chart>` 调用点。同时读 `globalRef`（`.umd-conversion.json` 顶层）获取静态拼写异常 + 回调签名速查表，跳过读 `component-mapping.md` 文末速查表。直接用 `migrationPlan` 的 `category` 统计规划替换顺序（叶子→容器→布局，见 §3.4；§0.2 手动分类跳过）。
 
 **回退路径（`migrationPlan` 为 `null`，步骤 5 未跑）**：读 `antdComponents` 字段（keys 即组件名列表）作为迁移清单，进入 §0.2 手动对照 `component-mapping.md` 分类。文件路径字段仅供参考（搬代码后路径可能变），以组件名为准。**图标发现看 `iconCallSites` 字段或 `grep -rl "<Icon\b" src/`**（见下文 `antdIcons` 陷阱，**不要用 `antdIcons` 字段**——其恒 `[]` 不代表无图标）。
 
@@ -23,7 +23,7 @@
 >
 > **`shimRetained` 引用必对得上 Icon.md 实有章节；每项附 closed-set 追源结论**：residual 阶段保留方案 A 的每处站点须在 `.icon-shim-justified.json` 写 `{ file, line, expr, source, closedSet, reason }`——`closedSet:true`（闭合）不该留（应转 icon+）；`closedSet:false` 须 reason 含具体 OPEN 证据（后端接口/运行时自由取值/props 字段且源不在已扫文件）。`closedSet` 语义：`false`=OPEN 放行保 shim；`true`=闭合应转、误留则拦。**禁止编造不存在的 Icon.md 章节引用**当保留依据（实测回归：LLM 臆造「函数参数传入的 icon prop（跨组件边界）」「OBJ[runtimeKey] 计算属性访问」之类 Icon.md 根本没有的章节名——一切引用须以 Icon.md 实有标题为准）。`scripts/check-icon-shim.cjs --strict` 自动拦无结论/`closedSet:true`/幻觉章节/缺 OPEN 证据（图标步骤内跑，见 §3.0 / Icon.md recipe 步 7）。
 
-> 组件清单已由本 skill 步骤 2 生成并写入状态文件，不需要手动 grep 扫描 `src/`。`migrationPlan` 是否非 `null` 决定走优先路径（跳过 §0.2/§0.3）还是回退路径（手动对照大表）。
+> 组件清单已由本 skill 步骤 2 生成并写入状态文件，不需要手动 grep 扫描 `src/`。`migrationPlan` 是否非 `null` 决定走优先路径（跳过 §0.2 手动分类）还是回退路径（手动对照大表）。
 
 ### 0.2 对照组件映射总表分类（回退路径，优先路径跳过）
 
@@ -42,9 +42,9 @@
 
 > antd ConfigProvider + theme.darkAlgorithm 已由本 skill 步骤 3 删除并换成 eview 类名切换；`<body class="aui3_1">` 已在 scaffold `index.html` 写死。i18n 静态接线按 `.umd-conversion.json` 的 `i18nScenario` 分支：
 > - **scenario A/B（`wired=true`）**：上游步骤 3 已完成 `main.jsx` 接线（IntlProvider + componentsLocales，B 还合并了业务包）。本步骤**跳过接线**；运行时验证（DatePicker 月份显中文、Dialog 等 portal 不报 `MISSING_TRANSLATION`、Pagination "条/页" 正常）不在验证门禁内（门禁为纯静态检查，不跑 npm install）——需要时由用户在可联网环境 `npm install` + dev 实测，静态部分已由 `check-provider.cjs`（IntlProvider 位置 + locale 值）覆盖。
-> - **scenario C（`wired=false`）**：源项目用 i18next，上游未合并业务包。本步骤做 keep i18next vs 迁 react-intl 决策（见 [i18n-migration.md](i18n-migration.md) §3 场景 C）；若迁 react-intl，按 §4 在 `main.jsx` 接 IntlProvider（注意 §2.5 的放置位置）。
+> - **scenario C（`wired=false`）**：源项目用 i18next，上游未合并业务包。本步骤做 keep i18next vs 迁 react-intl 决策（见 [i18n-migration.md](i18n-migration.md) §3 场景 C）；若迁 react-intl，按 §4 在 `main.jsx` 接 IntlProvider（注意下节 1.5 的放置位置）。
 
-### 2.5 IntlProvider 放在 main.jsx（不要跟着 AppShell 搬）
+### 1.5 IntlProvider 放在 main.jsx（不要跟着 AppShell 搬）
 
 > scenario A/B 的 IntlProvider 已由本 skill 步骤 3 在 `main.jsx` 正确放置，本节主要针对 scenario C（迁 react-intl）接线时。**高频踩坑点。** IntlProvider 必须在 `main.jsx` 最外层直接包 `<App/>`（不是在 `app.jsx`/AppShell 里），否则弹层（Dialog 等 portal）取不到业务文案报 `MISSING_TRANSLATION`；locale 用 `"zh"` 不是 `"zh-CN"`。完整代码（含 `Root` 包一层读 lang、合并 `componentsLocales` + 业务文案、反例对照）见 [i18n-migration.md](i18n-migration.md) §4。
 
@@ -82,7 +82,7 @@ B 与 C 仅名匹配方式不同，命中后用法一致：`import { IconPlusIcX
 | Icon | `<Icon name="search" size={14} />`（`./public/shared/icon.jsx`） | `import { IconPlusIcPublicSearch } from '@hui/icon-plus'` + `<IconPlusIcPublicSearch iconSize={14} iconColor={['currentcolor']} />`（名由 B 在线 / C catalog 匹配；**C** confirmed 自动落、residual 交 LLM 选；**B** 全部名由 getIconInfo 决策日志给定，residual 仅限 untraced 跨边界结构站点、名同样取自决策日志） |
 | Chart | `<Chart name="BarChart" option={...} />`（`../../../public/shared/chart.jsx`） | `import Chart from '@nce/eview-react/Chart'`（任意位置，包导入；**Chart 已在 `migrationPlan` 里**——由 `build-migration-plan.cjs` §2c 读 `chartCallSites` 注入，keyDiffs 含 `a2ui`/`theme` 补全提醒；**option 必须显式补 `a2ui: true` + `theme`**：`theme` 必须响应式引用 `useApp().isDark`（`isDark` 来自 `src/context.jsx` 的 AppProvider，本 skill 步骤 3 已保留）——`theme: isDark ? 'hdesign-dark' : 'hdesign-light'`，禁止静态字符串（暗色切换图表不跟随）；推荐 `const chartBase = { a2ui: true, theme: isDark ? 'hdesign-dark' : 'hdesign-light' }` 聚合展开，见 [Chart.md](components/Chart.md)**） |
 
-> **方案 A（B/C 兜底，仅留真运行时数据）**：经脚本常量传播 + Phase B 数组绑定 + LLM 跨组件追源仍无法确定 icon+ 名的调用点（典型：`name={row.iconField}` 类**后端运行时数据**，row 来自接口/props、迁移时值不可预知；或成员表达式绑不到任何已扫文件中的静态数组常量；或数组含非字符串字面量字段、集合不封闭），保留 scaffold `src/shared/Icon` 的 `<Icon name="...">` 契约、调用点零改动，`--apply` 仅修 import 路径（`public/shared/icon` → `@/shared/Icon`，具名→默认导入）。链式/嵌套三元、未追源标识符 `name={x}` 仍由 LLM 在 residual 阶段静态解析（recipe 见 [Icon.md](components/Icon.md)「动态名」段）；**成员表达式 `name={t.icon}` / `name={MENU[0].icon}` 绑到静态数组字面量（封闭集合）的，由 `--apply` 自动整组改写为 icon+ 元素塞进 data + render `{t.icon}`，不落 A**。见 [components/Icon.md](components/Icon.md) 渲染方式段。跑 `scripts/check-relative-imports.cjs`（§5.1）扫残留 `./public/shared/...` 旧路径。
+> **方案 A（B/C 兜底，仅留真运行时数据）**：经脚本常量传播 + Phase B 数组绑定 + LLM 跨组件追源仍无法确定 icon+ 名的调用点（典型：`name={row.iconField}` 类**后端运行时数据**，row 来自接口/props、迁移时值不可预知；或成员表达式绑不到任何已扫文件中的静态数组常量；或数组含非字符串字面量字段、集合不封闭），保留 scaffold `src/shared/Icon` 的 `<Icon name="...">` 契约、调用点零改动，`--apply` 仅修 import 路径（`public/shared/icon` → `@/shared/Icon`，具名→默认导入）。链式/嵌套三元、未追源标识符 `name={x}` 仍由 LLM 在 residual 阶段静态解析（recipe 见 [Icon.md](components/Icon.md)「动态名」段）；**成员表达式 `name={t.icon}` / `name={MENU[0].icon}` 绑到静态数组字面量（封闭集合）的，由 `--apply` 自动整组改写为 icon+ 元素塞进 data + render `{t.icon}`，不落 A**。见 [components/Icon.md](components/Icon.md) 渲染方式段。跑 `scripts/check-relative-imports.cjs`（§4.1）扫残留 `./public/shared/...` 旧路径。
 >
 > **icon 转换契约（详见 [Icon.md](components/Icon.md) §name 解析与方案A 判定）**：方案A（`src/shared/Icon` shim）仅当 name 值集合 OPEN（后端自由取值 / prop 源不可追·非闭集）；其余闭合集（字面量/常量/扁平三元/数据结构字段/wrapper）一律转 icon+。C `--apply` auto-转脚本能静态到达的闭合形态（字面量/常量/扁平三元/数组/对象地图/wrapper/`@ant-design/icons`）；**链式/嵌套三元与未追源标识符 → residual 交 LLM**；追不到源的（含跨边界 props/useMemo/推入函数闭合集——纯正则追不动跨组件数据流）报 `untracedSites`（不断言方案A、keep shim 可运行+修 import），交 LLM 判（闭合→转 / 真 OPEN→保 shim）。`check-icon-shim.cjs --strict`（图标步骤内跑，见 Icon.md「方案 B recipe」步 7）拦闭集误留与未判站点 + TERNARY_WRAP_LOST。B 两段式 `--plan`+`--apply-decisions` 按同一契约 + [Icon.md](components/Icon.md) recipe 转，仅跨边界 residual 手工。
 > 图表契约（`<Chart name option />`、ResizeObserver 自适应、ref 方法）由 `@nce/eview-react/Chart` 原生提供；**但源 Chart 封装在 `setSimpleOption` 前注入的 `theme` + `a2ui: true` 不会随包导入自动补**——所有图表 option 必须显式携带两项，`theme` 由全局暗色状态派生（`.dark` 切主题靠业务 option 驱动），详见 [components/Chart.md](components/Chart.md)。
@@ -327,7 +327,7 @@ advisory 模式 exit 0，但每个待核 `<Steps>` 必须在 `.migration-result.
 
 ### 4.11 黑白主题双轨切换检查（必跑，硬 FAIL）
 
-> 对应 SKILL.md 硬约束⑬。源项目是**单轨驱动**（只切 `<html>` 的 `.dark`），产物需要**双轨驱动**：① 切 `<html>` 的 `.dark`（自定义 token 四层跟随）+ ② 切 `<body>` 的 `aui3_1_dark`（eview 组件库暗色覆盖层跟随）+ ③ 入口 import `aui3_1_dark.css`（body 轨切了 class 才有对应样式）。三者配套，少任一轨黑白主题切换即坏。本 skill 步骤 3 已完成转换，但步骤 6 替换组件时可能误删/改坏，本检查兜底。
+> 对应 SKILL.md 硬约束⑬。源项目是**单轨驱动**（只切 `<html>` 的 `.dark`），产物需要**双轨驱动**：① 切 `<html>` 的 `.dark`（自定义 token 四层跟随）+ ② 切 `<body>` 的 `aui3_1_dark`（eview 组件库暗色覆盖层跟随）+ ③ 入口 import `aui3_1_dark.css`（body 轨切了 class 才有对应样式）。三者配套，少任一轨黑白主题切换即坏。本 skill 步骤 3 已完成转换，但步骤 6b 替换组件时可能误删/改坏，本检查兜底。
 
 脚本 `scripts/check-dark-mode.cjs`，前置判断产物是否有暗色需求（CSS 有 `.dark` 选择器 或 JS 有 `isDark`/`toggleDark`），有需求才检查四项完整性：① html 轨 `document.documentElement.classList.toggle("dark", isDark)`；② body 轨 `document.body.classList.toggle("aui3_1_dark", isDark)`；③ CSS import `aui3_1_dark.css`；④ TextArea 暗色覆盖——`src/shared/TextArea/TextArea.css` 存在时须含 `.ev_textArea_area_container_num { background-color: transparent; }`（TextArea.md §4 组件库暗色缺陷修复）。缺任一项 → 硬 FAIL。无暗色需求 → PASS 不报。
 
@@ -585,7 +585,7 @@ FORMAT_INVALID / RANGE_TYPE_INVALID 硬 FAIL，exit≠0 即 FAIL；FORMAT_DYNAMI
 
 **验证步骤**（全部必跑，按序）：
 1. 相对导入检查**跳过**（见 §4.1）
-2. 跑 `node <skill目录>/scripts/check-i18n-keys.cjs <目标工程根>`（§4.2，advisory，高危调用记 FAIL）
+2. 跑 `node <skill目录>/scripts/check-i18n-keys.cjs <目标工程根>`（§4.2，advisory；高危调用仅 `--strict` 才 FAIL，默认打印不阻断）
 3. 跑 `node <skill目录>/scripts/check-imports.cjs <目标工程根>`（§4.3，**硬 FAIL**，exit≠0 即 FAIL）
 4. 跑 `node <skill目录>/scripts/check-chart-options.cjs <目标工程根>`（§4.4，硬 FAIL + advisory）
 5. 跑 `node <skill目录>/scripts/check-table-defaults.cjs <目标工程根>`（§4.5，advisory，逐条回应写入 `tableDefaultReviews`）
@@ -639,8 +639,12 @@ FORMAT_INVALID / RANGE_TYPE_INVALID 硬 FAIL，exit≠0 即 FAIL；FORMAT_DYNAMI
     "dropdown": "PASS/FAIL",
     "select-options": "PASS/FAIL",
     "rangepicker": "PASS/FAIL",
-    "datepicker-format": "PASS/FAIL/ADVISORY",
-    "icon-shim": "PASS/FAIL"
+    "group-jsx": "PASS/FAIL",
+    "divmessage": "PASS/FAIL",
+    "select-form": "PASS/FAIL",
+    "icon-shim": "PASS/FAIL",
+    "jsx-extension": "PASS/FAIL",
+    "datepicker-format": "PASS/FAIL/ADVISORY"
   },
   "tableDefaultReviews": [
     { "file": "src/views/.../list.jsx", "line": 92, "allowSort": "源无 sorter，已加 allowSort:false", "enableZebraCrossing": "源无斑马纹，已加 false", "enableColumnCompareUpdate": "源 columns 动态，已加 true", "width": "源无显式宽度，已加 width=\"unset\"", "freezeCol": "无", "columnsAllWidth": "6 列全带 width，已删操作列 width 让其自适应" }

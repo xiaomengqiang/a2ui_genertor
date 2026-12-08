@@ -103,7 +103,6 @@ function main() {
       // 仅检 StringLiteral；JSXExpressionContainer 里是表达式/变量/三元等动态值，静态无法判定
       let literalValue = null;
       if (typeExpr.type === 'StringLiteral') literalValue = typeExpr.value;
-      else if (typeExpr.type === 'JSXStringLiteral') literalValue = typeExpr.value;
       if (literalValue === null) continue; // 动态值，跳过
       if (VALID_TYPES.has(literalValue)) continue; // 合法枚举
       const line = (typeExpr.loc && typeExpr.loc.start) ? typeExpr.loc.start.line

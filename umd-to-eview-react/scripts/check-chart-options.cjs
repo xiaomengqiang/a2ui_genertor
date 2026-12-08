@@ -51,6 +51,28 @@ function lineOfOffset(text, offset) {
   return line;
 }
 
+// 从 <Tag 的 < 开始，跳过字符串与 {} 表达式内的 >，找开标签结束的 >，返回该 > 的下标
+// （返回值用于 slice(start, idx)，不含 > 本身；找不到返回 -1）
+function findTopLevelTagEnd(text, start) {
+  let i = start + 1;
+  let depth = 0;
+  let inStr = null;
+  while (i < text.length) {
+    const ch = text[i];
+    if (inStr) {
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === inStr) inStr = null;
+    } else {
+      if (ch === '"' || ch === "'" || ch === '`') inStr = ch;
+      else if (ch === '{') depth++;
+      else if (ch === '}') depth--;
+      else if (depth === 0 && ch === '>') return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
 // 从 startBraceIdx 处的 { 开始，平衡匹配到对应 }，返回 { body, end }
 // 跳过字符串/模板字面量内的括号
 function extractBalanced(text, startBraceIdx) {
@@ -173,9 +195,11 @@ function main() {
     const chartRe = /<Chart\b/g;
     while ((m = chartRe.exec(text)) !== null) {
       const chartStart = m.index;
-      // 在该 <Chart 之后找 option=（限定在同标签内，粗略到下一个 />）
-      const tagEnd = text.indexOf('/>', chartStart);
-      const tagFrag = tagEnd > 0 ? text.slice(chartStart, tagEnd) : text.slice(chartStart);
+      // 在该 <Chart 之后找 option=（限定在同标签内）。用跳过字符串/{} 表达式的精确截取：
+      // indexOf('/>') 在 <Chart>...</Chart> 非 self-closing 或 option 字符串含 /> 时
+      // 会截错（延伸到文件尾把后续元素的 option= 误计入 / 提前截断漏检）
+      const tagEndIdx = findTopLevelTagEnd(text, chartStart);
+      const tagFrag = tagEndIdx > 0 ? text.slice(chartStart, tagEndIdx) : text.slice(chartStart);
       const optRe = /\boption\s*=\s*\{/g;
       let om;
       while ((om = optRe.exec(tagFrag)) !== null) {

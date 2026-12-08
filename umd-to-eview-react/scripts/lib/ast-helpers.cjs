@@ -145,7 +145,7 @@ function getAttrExpr(el, propName) {
     const v = a.value;
     if (!v) return null;
     if (v.type === 'JSXExpressionContainer') return v.expression;
-    if (v.type === 'StringLiteral' || v.type === 'JSXStringLiteral' || v.type === 'StringLiteral') return v;
+    if (v.type === 'StringLiteral') return v;
     return null;
   }
   return null;
@@ -254,12 +254,46 @@ function collectOptionsObjects(ast, expr) {
       }
     }
   }
-  // 也追 expr 内出现的任意标识符（如 X.map(...)、helper(opts) 中的 opts）
-  // —— 收集 expr 中所有 Identifier 引用，逐个追源并入（去重）
-  const idNames = new Set();
+  // 也追 expr 内出现的标识符（如 X.map(...)、helper(opts) 中的 opts）
+  // —— 收集 expr 中所有 Identifier 引用，逐个追源并入（去重）。
+  // 跳过两类必然追错的标识符（防硬 FAIL 误报）：
+  // ① expr 内层函数（.map(i => ...) / filter(item => ...)）的参数——它们是局部形参，
+  //    追"文件内首个同名声明"会撞上无关的顶层同名常量；
+  // ② 非计算成员/属性键位置的标识符（i.active、{active} 的键）——那是属性名不是变量引用。
+  const lambdaParamNames = new Set();
   walk(expr, (n) => {
-    if (n.type === 'Identifier' && n !== expr) idNames.add(n.name);
+    const params = n.type === 'ArrowFunctionExpression' || n.type === 'FunctionExpression' || n.type === 'FunctionDeclaration'
+      ? n.params || [] : [];
+    for (const p of params) {
+      walk(p, (pn) => {
+        if (pn.type === 'Identifier') lambdaParamNames.add(pn.name);
+      });
+    }
   });
+  const idNames = new Set();
+  // 局部遍历（带 parent/key）：walk() 不回传父节点，这里需要父上下文判断标识符是否处于
+  // 非计算属性键位置
+  const visitExpr = (node, parent, key) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'Identifier' && node !== expr && !lambdaParamNames.has(node.name)) {
+      // 非计算属性键（a.active 的 active、{active: 1} 的键）不是变量引用，不追源
+      const isMemberProp = parent && parent.type === 'MemberExpression' && key === 'property' && !parent.computed;
+      const isObjKey = parent && parent.type === 'Property' && key === 'key' && !parent.computed;
+      if (!isMemberProp && !isObjKey) idNames.add(node.name);
+    }
+    for (const k of Object.keys(node)) {
+      if (SKIP_KEYS.has(k)) continue;
+      const val = node[k];
+      if (Array.isArray(val)) {
+        for (const v of val) {
+          if (v && typeof v === 'object' && typeof v.type === 'string') visitExpr(v, node, k);
+        }
+      } else if (val && typeof val === 'object' && typeof val.type === 'string') {
+        visitExpr(val, node, k);
+      }
+    }
+  };
+  visitExpr(expr, null, null);
   for (const name of idNames) {
     const init = findBindingInit(ast, name);
     if (init) {

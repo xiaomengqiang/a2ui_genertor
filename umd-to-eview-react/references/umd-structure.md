@@ -99,7 +99,7 @@ index.page.html (~2000 行)
 
 ### 5.2 转换时保留原版
 
-本 skill（步骤 3 搬代码时）**不剥离 Lucide 兜底**（图标转 icon+ 是本 skill 步骤 6 的工作）。搬入源项目的 `icon.jsx` 内容到 `src/shared/Icon/Icon.jsx`（`export function Icon`→`export default function Icon`，scaffold 的 `index.jsx` 桶 `export { default } from './Icon.jsx'` 已就位），保留三层结构；shim 最终路径 `src/shared/Icon`（默认导出）。
+本 skill（步骤 3 搬代码时）**不剥离 Lucide 兜底**（图标转 icon+ 是本 skill 步骤 6a 的工作）。搬入源项目的 `icon.jsx` 内容到 `src/shared/Icon/Icon.jsx`（`export function Icon`→`export default function Icon`，scaffold 的 `index.jsx` 桶 `export { default } from './Icon.jsx'` 已就位），保留三层结构；shim 最终路径 `src/shared/Icon`（默认导出）。
 
 ### 5.3 vite.config.js 的 icon-plus proxy
 
@@ -119,22 +119,19 @@ index.page.html (~2000 行)
 1. **CSS 变量 + `.dark` 类**：自定义样式（布局、手写组件）通过 CSS 变量翻转，`.dark` 挂 `<html>`
 2. **antd `theme.darkAlgorithm`**：antd 组件（Table/Form/Button 等）通过 `ConfigProvider theme={{ algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm }}` 切换
 
-### 6.2 scaffold 的处理
+### 6.2 scaffold 的处理（现行形态，步骤 3 子 agent 必读）
 
-scaffold 的 `app.jsx` 预配了两种暗色：
+scaffold **不含任何 ConfigProvider**（antd 的已删，eview-react 不需要——组件库文案由 `IntlProvider` + `componentsLocales` 提供）。暗色是**双轨类名切换**，scaffold 的 `src/app.jsx` 空壳即此形态：
 
 ```jsx
-useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-}, [isDark]);
+const [isDark, setIsDark] = useState(false);
 
-return (
-    <ConfigProvider theme={{ algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm }}>
-        <div className="root">...</div>
-    </ConfigProvider>
-);
+useEffect(() => {
+    document.body.classList.toggle('aui3_1_dark', isDark);     // body 轨：eview 组件库暗色
+    document.documentElement.classList.toggle('dark', isDark); // html 轨：自定义 token 四层
+}, [isDark]);
 ```
 
-步骤 3 搬入源项目 AppShell 时，保留这段暗色切换逻辑（`.dark` 类 + 嵌套 ConfigProvider）。
+步骤 3 搬入源项目 AppShell 时：**删除** antd `ConfigProvider`（含 `zhCN` locale + `theme.darkAlgorithm` 嵌套），isDark 改从 `useApp()` 取（`context.jsx` 的 AppProvider，勿用 scaffold 空壳的本地 useState），保留双轨 useEffect。
 
-> main.jsx 的外层 ConfigProvider 只传 `locale={zhCN}`，不传 theme（theme 由 app.jsx 内层嵌套 ConfigProvider 控制 isDark）。
+> main.jsx 只有 react-intl 的 `IntlProvider`（`locale='zh'` + `messages={componentsLocales[locale]}`）+ 六处 CSS import（`aui3_1`/`aui3_1_dark`/`base`/`light`/`theme`/`dark`）——没有 ConfigProvider，业务代码也不要自行添加。antd 组件的暗色在步骤 6b 替换为 eview-react 后由 `aui3_1_dark` CSS 覆盖层接管，不靠 JS 算法。

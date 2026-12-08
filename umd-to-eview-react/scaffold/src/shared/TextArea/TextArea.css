@@ -18,3 +18,8 @@
 .evTextArea-custom .ev_textArea_area_container .ev_form_standardTip {
     align-self: flex-end;
 }
+
+/* 暗色模式下字数统计区域背景色与容器不一致（SKILL.md「核心问题」要求项，scaffold 预置免每项目手补） */
+.aui3_1_dark .ev_textArea_area_container_num {
+    background-color: transparent;
+}

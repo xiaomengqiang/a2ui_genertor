@@ -12,7 +12,7 @@
 | `Button danger` | `Button status="risk"` | 同上 |
 | `Button type="text" shape="circle" icon={<Icon/>}`（无 children，纯图标按钮） | `<IconPlusIc* onClick title/>` 直接 | antd `shape="circle"`/`type="text"`+`icon`+无 children 是纯图标按钮信号；**剥 Button 外壳，`onClick`/`title` 直接搬到内层 `<IconPlusIc* />`**（`IconButton` 已弃用）；antd 的 `message.success` 提示文案移到原生 `title` 属性；**`icon` 的尺寸（`<Icon size>` / antd `style.fontSize`）吸附后写到 `<IconPlusIc* iconSize={N} />`（默认 14；吸附规则见 [match-icons.cjs](../scripts/match-icons.cjs)）** |
 | `Button icon={...}`（有文字 children） | `Button leftIcon` / `rightIcon` | 仅当有文字 children 时；无 children 的纯图标按钮剥外壳走 `<IconPlusIc* onClick title/>`（见上行，`IconButton` 已弃用）；**`icon` 的尺寸同样落到内层 `<IconPlusIc* iconSize={N} />`；文字搬 `text=`，不要保留 children（children 与 leftIcon/rightIcon 同时存在会让图标不渲染）** |
-| `Space` | flex div + `gap` | 无对应组件；用 `<div style={{ display:'flex', gap:'0.75rem' }}>` |
+| `Space` | flex div + `gap` | 无对应组件；用 `<div style={{ display:'flex', gap:'0.75rem' }}>`；见 [handwrite-templates.md](handwrite-templates.md) §7 |
 | `Typography.Link` | `Button status="text"` | 或手写 `<a>` |
 | `Typography.Title` | 手写 `<h1>`~`<h6>` | 用 `--fontSizeLarge` / `--titleFontSize` 变量 |
 | `Typography.Text` | 手写 `<span>` | 用源项目 CSS 变量 |
@@ -39,7 +39,8 @@
 | `TreeSelect` | `TreeSelector` | `treeData=[{id,text,children?}]`；`value` 是 id 字符串/数组（非旧 TreeSelect 节点对象数组）；`onChange(value: string|string[], checkedKeys?)` 首参是 id；多选用 `enableCheckbox`（无 `enableMultiSelect`）；清除用 `clearable`（非 `enableCloseIcon`）；`expandedKeys`/`onlySelect`/`isClickableNonLeaf` 单选用；⚠️ 导入 `@/shared/TreeSelector`（包壳，非 `@nce/eview-react/TreeSelector`） |
 | `Checkbox` | `Checkbox` | `onChange(value, checked, event, additionalData)`；`onPreChange` 拦截 |
 | `Checkbox.Group` | `CheckboxGroup` | `data=[{text,value}]`；`value[]`；`selectAll`；`rows` |
-| `Radio` / `.Group` | `Radio` / `RadioGroup` | Group 用 `data=[{text,value}]`；需 `isControlled` 才受控；`onChange` 参数顺序有冲突，用兼容写法 |
+| `Radio` | `Radio` | `onChange(value, event)` 参数顺序有冲突，用兼容写法；⚠️ 导入 `@nce/eview-react/Radio`（非包壳）；见 [Radio.md](components/Radio.md) |
+| `Radio.Group` | `RadioGroup` | `data=[{text,value}]`；需 `isControlled` 才受控；`onChange` 参数顺序有冲突，用兼容写法；**⚠️ RadioGroup 必须从 `@nce/eview-react/RadioGroup` 默认导入**（`@nce/eview-react/Radio` 只导出 Radio 本身、不导出 RadioGroup，禁止 `import { RadioGroup } from '@nce/eview-react/Radio'`）；见 [Radio.md](components/Radio.md) |
 | `Radio.Button` | `SelectCard` | 导出名 SelectCard（不是 Segmented）；`data=[{text,value}]`；`onChange(value,event)`；禁用是 `disable`（不是 disabled）；选项带 `icon` → 并入 `text`（SelectCard `data` 无 `icon` 字段，见 SelectCard.md §选项图标） |
 | `Segmented` | `SelectCard` | 映射同 `Radio.Button`：`options` 字符串数组或 `{label,value}` 对象数组 → `data=[{text,value}]`；`defaultValue` 转为初始 `value` state；`block`→无对应（宽度走 `style`/`itemStyle`）；`disabled`→`disable`；`onChange(value)` 首参即为选中值；选项带 `icon` → 并入 `text`（SelectCard `data` 无 `icon` 字段，见 SelectCard.md §选项图标） |
 | `Switch` | `Toggle` | `checked`→`toggled`；`onChange`→`onToggle(value)`；`data=[关,开]`；`taggledChildren`（拼错）；`Switch isControlToggled` 二次确认；**`disabled` 保留不变**（Toggle 用 `disabled` 正确拼写，**不是 `disable`**——`disable` 只属于 SelectCard/FileUpload） |
@@ -88,7 +89,7 @@
 | `message.*()`（info/success/error/warning/warn/loading） | `DivMessage` | **无命令式 API**，命令式 → 渲染式 `<DivMessage display type=...>`（外层 `position:fixed`+居中定位复刻 antd 顶部浮层，见 [DivMessage.md](components/DivMessage.md) §2）。**type 映射**：`message.info()`→`type="default"`（**不是 info**）、`message.success()`→`type="success"`、`message.error()`→`type="error"`、`message.warning()`/`message.warn()`→`type="warn"`、`message.loading()`→`type="default"`+`enableDisposeTimeOut={false}` 常驻（或用 `Loading`）。DivMessage type 枚举仅 `default/success/error/warn`，**无 `info`/`warning`**，写 `type="info"` 即错。**机器验证**：步骤 3 `check-divmessage.cjs` 扫 `type=` 非枚举值 + 残留命令式 `message.xxx(` 调用，硬 FAIL——见 [§4.21](migration-workflow.md) |
 | `notification` | `DivMessage` | 同上 |
 | `Spin` | `Loading` | `isOpen`；`type="global"/"local"/"micro"`；local 需父容器 `position:relative`；`Loader` 是同一组件 |
-| `Result` | `Empty type="success"` + 手写 | `description` 放标题+副标题+按钮 |
+| `Result` | `Empty type="success"` + 手写 | `description` 放标题+副标题+按钮；见 [handwrite-templates.md](handwrite-templates.md) §5 |
 | `Progress` | 手写 | 无导出；见 [handwrite-templates.md](handwrite-templates.md) §8 |
 
 ## 布局与导航
@@ -113,3 +114,38 @@
 | 可点击图标 | `<IconPlusIc* onClick={fn} title="…" />` 直接挂 icon+ | `IconButton` 已弃用——给 icon+ 挂 `onClick`+原生 `title`（hover）是目标态；不要退化成原生 `<button>+<Icon>` |
 
 > 迁移期**先探测 `https://octo.hdesign.huawei.com/` 可达性定项目级方案**：内网（可达）→ B（跑 `scripts/match-icons.cjs --plan` + `--apply-decisions`，名来自在线 `getIconInfo` 决策日志 → icon+ 静态 import）；外网（不可达）→ C（catalog 离线匹配，跑 `scripts/match-icons.cjs --apply` → icon+ 静态 import）。B/C 仅名匹配方式不同，命中后均静态 import。scaffold 自定义 `<Icon>` shim 为**方案 A**，作 B 与 C 的兜底：当 LLM（B）或本地算法（C）实在识别不出 icon+ 名的调用点 JSX 零改动保留（仅修 import 路径 `public/shared/icon` → `@/shared/Icon`）；切定后 `src/shared/Icon` 保留不删。详见 [Icon.md 渲染方式](components/Icon.md)。
+
+## 附表一：属性拼写异常速查
+
+> 与 `build-migration-plan.cjs` 写入 `.umd-conversion.json` 的 `globalRef.spellingAnomalies` 内容一致（以机器版为准）。**注意：`disable` 仅 SelectCard/FileUpload/PopUpMenu 三组件使用；Toggle/Button/Checkbox/Radio 等多数组件仍用 `disabled` 正确拼写，不要误改。**
+
+| eview 属性 | antd 习惯写法 | 组件 | 说明 |
+|-----------|--------------|------|------|
+| `seprator` | `separator` | Crumbs | 官方拼错，将错就错，写正确拼写 `separator` 即未迁移 |
+| `taggledChildren` | `toggledChildren` | Toggle | 官方拼错 |
+| `disable` | `disabled` | SelectCard / FileUpload / PopUpMenu | 仅这三组件用 `disable`；其余组件仍用 `disabled`，勿误改 |
+| `status` | `type` | Button | `type="primary"` → `status="primary"` |
+| `defaultLabel` | `placeholder` | Select | 仅 `@/shared/Select` 转；InputSelect/MultipleSelect 保留 `placeholder`，勿转 |
+| `toggled` | `checked` | Toggle | |
+| `iconSize` | `size` | icon-plus | 支持rem/px/数字 |
+
+## 附表二：回调签名差异速查
+
+> 与 `globalRef.callbackSignatures` 内容一致（以机器版为准）。共同规律：**第一个参数通常是值不是 event**。
+
+| 组件 | 回调签名 | 说明 |
+|------|---------|------|
+| TextField | `onChange(value, oldValue, event)` | 首参是值不是 event |
+| Select | `onChange(value, oldValue, text, oldText, event)` | 五参 |
+| TextArea | `onChange(targetValue, value, event)` | |
+| MultipleSelect | `onChange(value[], changeValue[], event)` | 首参全部选中、次参本次变化项 |
+| SearchInput | `onSearch(value)` | 值变化也触发，需防抖 |
+| Button | `onClick(event, additionalData)` | 第二参是业务数据 |
+| Tab | `onClick(index, title, event)` | 不是 onChange |
+| Toggle | `onToggle(value)` | |
+| Spinner | `onChange(value)` | 只在有效值触发 |
+| Checkbox | `onChange(value, checked, event, additionalData)` | |
+| Radio | `onChange(value, event)` | 参数顺序有冲突，用兼容写法 |
+| DragInput | `onChange(value[])` | value 永远是数组 |
+| TreeSelector | `onChange(value: string\|string[], checkedKeys?)` | 首参是 id |
+| DatePicker | `onChange(dateString, date?, target?, dstDate?)` | 首参是字符串非 dayjs 对象——与 antd `(date, dateString)` 顺序相反，须换序；range 模式 target 为 from/to；value 类型 dayjs→native Date 须 `.toDate()` |

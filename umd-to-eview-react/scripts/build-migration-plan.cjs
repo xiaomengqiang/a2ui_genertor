@@ -41,9 +41,7 @@ const handoff = JSON.parse(fs.readFileSync(handoffPath, 'utf8'));
 const SHELL_COMPONENTS = [
   'Select', 'TextField', 'InputSelect', 'MultipleSelect', 'SearchInput', 'TextArea',
   'Tag', 'DatePicker', 'Spinner', 'Cascader', 'TreeSelector', 'IPInput', 'TimePicker',
-  'Crumbs', 'Accordion', 'Timeline',
-  'Table', 'DragInput',
-  'Accordion',
+  'Crumbs', 'Accordion', 'Timeline', 'Table', 'DragInput',
 ];
 
 // ========== 1. Parse component-mapping.md into lookup table ==========
@@ -56,10 +54,13 @@ function parseMappingTable(text) {
     const trimmed = line.trim();
 
     if (trimmed.startsWith('## ')) {
-      currentSection = trimmed.replace(/^##\s+/, '');
+      // 「## 附表一/附表二」（文末拼写异常/回调签名速查表）不是组件映射表，
+      // 标记为 __appendix__，其表格行不进 lookup（防止 onChange/onChange 等垃圾行污染组件索引）
+      currentSection = /^## 附表/.test(trimmed) ? '__appendix__' : trimmed.replace(/^##\s+/, '');
       continue;
     }
 
+    if (currentSection === '__appendix__') continue;
     if (!trimmed.startsWith('|')) continue;
     if (/^[\s|_-]+$/.test(trimmed)) continue;
 
@@ -211,7 +212,15 @@ for (const [antdName, files] of Object.entries(antdComponents)) {
     continue;
   }
 
-  const primaryRow = rows.find(r => r.eviewName && r.eviewName !== '手写') || rows[0];
+  const primaryRow =
+    // 选择优先级（防行序脆弱 + 防成员形态行污染基础行）：
+    // ① antdPattern 与 antdName 完全一致的行（如 'Radio' → Radio 行，不被 Radio.Button/Radio.Group 行污染）
+    // ② 无 '.' 成员形态的普通行（基础行）
+    // ③ 首个 A 类行 → ④ 首行
+    rows.find(r => r.antdPattern === antdName && r.eviewName && r.eviewName !== '手写') ||
+    rows.find(r => !r.antdPattern.includes('.') && r.eviewName && r.eviewName !== '手写') ||
+    rows.find(r => r.eviewName && r.eviewName !== '手写') ||
+    rows[0];
 
   const allKeyDiffs = rows
     .map((r, i) => rows.length > 1 ? `[${r.antdPattern}] ${r.keyDiffs}` : r.keyDiffs)
@@ -227,7 +236,8 @@ for (const [antdName, files] of Object.entries(antdComponents)) {
     antd: antdName,
     category: primaryRow.category,
     eview: primaryRow.eviewName,
-    importPath: importPaths[0] || null,
+    // importPath 以 primaryRow 为准（不取 rows[0]），防映射表行序变化导致取错包
+    importPath: primaryRow.importPath || importPaths[0] || null,
     shellComponent: shellFlags.length > 0,
     keyDiffs: dispatchPrefix + allKeyDiffs,
     ref: primaryRow.ref,

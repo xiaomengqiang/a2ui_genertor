@@ -9,9 +9,9 @@
  *   1. ANTD_RESIDUAL   残留 `from 'antd'`（未替换为 eview-react）
  *   2. ANTD_SUBPATH    残留 `from 'antd/...'` 子路径
  *   3. ICONS_RESIDUAL  残留 `from '@ant-design/icons'`（应由 match-icons.cjs 转 @hui/icon-plus）
- *   4. RADIOGROUP_WRONG_IMPORT  `import { RadioGroup } from '@nce/eview-react/Radio'`
+ *   4. RADIOGROUP_WRONG_IMPORT  RadioGroup 从 `@nce/eview-react/Radio` 包导入（具名或默认导入均拦）
  *      （RadioGroup 必须默认导入：import RadioGroup from '@nce/eview-react/RadioGroup'，
- *       @nce/eview-react/Radio 只导出 Radio 本身，不导出 RadioGroup）
+ *       @nce/eview-react/Radio 只导出 Radio 本身，不导出 RadioGroup——默认导入运行时 undefined）
  *   5. SHELL_WRONG_PATH 包壳组件从 @nce/eview-react/<X> 导入（须从 @/shared/<X> 导入）
  *   6. NONSHELL_FROM_SHARED 非包壳组件误从 @/shared/<X> 导入（@/shared/<X> 仅包壳 + Icon shim 合法；
  *      典型 SelectCard 被 AI 当 Select 系包壳泛化成 @/shared/SelectCard，@/shared/SelectCard 不存在）
@@ -124,11 +124,15 @@ function main() {
       if (/\bfrom\s+['"]@ant-design\/icons['"]/.test(line)) {
         violations.push({ file: rel, line: ln, code: 'ICONS_RESIDUAL', detail: line.trim() });
       }
-      // 4. RadioGroup 从 Radio 包具名导入（禁止）
-      if (/\bimport\s*\{[^}]*\bRadioGroup\b[^}]*\}\s*from\s+['"]@nce\/eview-react\/Radio['"]/.test(line)) {
+      // 4. RadioGroup 从 Radio 包导入（禁止）——具名与默认导入都拦：
+      //    import { RadioGroup } from '@nce/eview-react/Radio'（具名，包不导出）
+      //    import RadioGroup from '@nce/eview-react/Radio'（默认导入，包不导出该名字，运行时 undefined）
+      //    路径以 Radio' 结尾精确匹配，不会误伤合法的 '@nce/eview-react/RadioGroup'
+      if (/\bimport\s*\{[^}]*\bRadioGroup\b[^}]*\}\s*from\s*['"]@nce\/eview-react\/Radio['"]/.test(line)
+          || /\bimport\s+RadioGroup\b\s*(?:,\s*\{[^}]*\})?\s*from\s*['"]@nce\/eview-react\/Radio['"]/.test(line)) {
         violations.push({
           file: rel, line: ln, code: 'RADIOGROUP_WRONG_IMPORT',
-          detail: 'RadioGroup 须默认导入: import RadioGroup from "@nce/eview-react/RadioGroup"（Radio 包不导出 RadioGroup）',
+          detail: 'RadioGroup 须默认导入自 RadioGroup 包: import RadioGroup from "@nce/eview-react/RadioGroup"（Radio 包不导出 RadioGroup）',
         });
       }
       // 5. 包壳组件从 @nce/eview-react/<X> 错误导入

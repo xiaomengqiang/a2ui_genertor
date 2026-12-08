@@ -9,7 +9,7 @@
 // 4. 扫描 antd 组件导入 → 生成 .umd-conversion.json 状态文件（供本 skill 步骤 5/6 读取）
 //
 // 用法：
-//   node extract-umd.cjs <源UMD文件路径> [输出目录] [--scripts]
+//   node extract-umd.cjs <源UMD文件路径> <目标工程根> [--scripts]
 //
 // 示例：
 //   node extract-umd.cjs ./source/index.page.html ./my-app
@@ -19,11 +19,15 @@ const fs = require('fs');
 const path = require('path');
 
 const sourceFile = process.argv[2];
-const outputDir = process.argv[3] || (sourceFile ? path.dirname(sourceFile) : '');
+// 目标工程根（第 2 参）为必需：缺省写到源文件所在目录会污染源工程，故必须显式传入
+const outputDir = process.argv[3] && !process.argv[3].startsWith('--') ? process.argv[3] : '';
 const extractScripts = process.argv.includes('--scripts');
 
-if (!sourceFile || sourceFile === '--scripts') {
-  console.error('[extract-umd] 用法: node extract-umd.cjs <源UMD文件路径> [输出目录] [--scripts]');
+if (!sourceFile || sourceFile === '--scripts' || !outputDir) {
+  if (sourceFile && !outputDir) {
+    console.error('[extract-umd] 缺少 <目标工程根> 参数（必须显式传入，禁止缺省写到源文件所在目录）');
+  }
+  console.error('[extract-umd] 用法: node extract-umd.cjs <源UMD文件路径> <目标工程根> [--scripts]');
   console.error('[extract-umd] 示例: node extract-umd.cjs ./index.page.html ./my-app --scripts');
   process.exit(1);
 }
@@ -81,7 +85,14 @@ function copyStyleFiles() {
     );
     content = content.replace(/\.\/public\/uploads\//g, '/uploads/');
     const baseDest = path.join(stylesDir, 'base.css');
-    fs.appendFileSync(baseDest, `\n\n/* 以下从源项目 public/style/base.css 拷贝（@font-face 字体路径已改写为 Vite /font/ 绝对路径，uploads 图片路径改写为 /uploads/） */\n\n${content}\n`, 'utf8');
+    // 幂等保护：重复运行时 append 会把源 base.css 内容翻倍，用标记行去重
+    const appendMarker = '/* 以下从源项目 public/style/base.css 拷贝';
+    const existingBase = fs.existsSync(baseDest) ? fs.readFileSync(baseDest, 'utf8') : '';
+    if (existingBase.includes(appendMarker)) {
+      console.log('[extract-umd] base.css: 已含源项目拷贝内容（重复运行），跳过 append');
+    } else {
+      fs.appendFileSync(baseDest, `\n\n${appendMarker}（@font-face 字体路径已改写为 Vite /font/ 绝对路径，uploads 图片路径改写为 /uploads/） */\n\n${content}\n`, 'utf8');
+    }
     cssFilesWritten.push('src/styles/base.css');
     stats.styleFiles.push({ from: 'public/style/base.css', to: 'src/styles/base.css' });
     console.log(`[extract-umd] base.css: 拷贝 + 路径改写（@font-face → /font/，uploads → /uploads/）`);
@@ -181,7 +192,10 @@ function collectScanFiles(extRegex) {
           continue;
         }
         if (!extRegex.test(name)) continue;
-        entries.push({ fullPath: full, relFile: path.relative(sourceDir, full).replace(/\\/g, '/') });
+        // relFile 以输出工程根为基准（_extracted/ 在 resolvedOutput 下）：
+        // 用 sourceDir 作基准时，目标工程根 ≠ 源目录会算出 ../../<target>/_extracted/... 形态，
+        // 下游 check-props-preserved / check-css 的文件配对全部失配
+        entries.push({ fullPath: full, relFile: path.relative(resolvedOutput, full).replace(/\\/g, '/') });
       }
     }
     walkExtracted(extractedDir);
@@ -232,6 +246,8 @@ if (stats.srcFiles.length) {
 
 // ========== 3. 提取 script 块（可选） ==========
 
+const nameCollisions = []; // 推断文件名重名改名记录（写入 notes 提示人工核对）
+
 if (extractScripts || !stats.srcFiles.length) {
   const scriptRe = /<script\s+[^>]*type=["']text\/(?:babel|jsx)["'][^>]*>([\s\S]*?)<\/script>/gi;
   const presetRe = /<script\s+[^>]*data-presets[^>]*>([\s\S]*?)<\/script>/gi;
@@ -246,8 +262,20 @@ if (extractScripts || !stats.srcFiles.length) {
   if (blocks.length) {
     const extractedDir = path.join(resolvedOutput, '_extracted');
     if (!fs.existsSync(extractedDir)) fs.mkdirSync(extractedDir, { recursive: true });
+    const usedNames = new Set(); // 推断文件名去重：两个 script 块推断同名时后者会静默覆盖前者，丢模块
     blocks.forEach((content, idx) => {
-      const fileName = guessFileName(content, idx);
+      let fileName = guessFileName(content, idx);
+      if (usedNames.has(fileName)) {
+        const ext = path.extname(fileName);
+        const stem = fileName.slice(0, -ext.length);
+        let n = 2;
+        while (usedNames.has(`${stem}-${n}${ext}`)) n++;
+        const renamed = `${stem}-${n}${ext}`;
+        nameCollisions.push(`${fileName} → ${renamed}`);
+        console.warn(`[extract-umd] 推断文件名冲突: ${fileName} 已存在，改名为 ${renamed}（请人工核对跨文件 import 是否需同步修正）`);
+        fileName = renamed;
+      }
+      usedNames.add(fileName);
       fs.writeFileSync(path.join(extractedDir, fileName), content + '\n', 'utf8');
       stats.scriptsExtracted++;
       console.log(`[extract-umd] _extracted/${fileName}`);
@@ -261,6 +289,7 @@ if (extractScripts || !stats.srcFiles.length) {
 function scanAntdImports() {
   const components = {}; // componentName -> [relativeFiles]
   const icons = new Set();
+  const scanWarnings = []; // 扫描盲区提示（写入 .umd-conversion.json 的 notes，供主 agent 人工复核）
 
   for (const { fullPath, relFile } of collectScanFiles(/\.(jsx?|tsx?)$/)) {
     const code = fs.readFileSync(fullPath, 'utf8');
@@ -277,16 +306,55 @@ function scanAntdImports() {
         }
       }
     }
-    // import Button from 'antd/es/button' (named import)
-    const defaultRe = /import\s+(\w+)\s+from\s+['"]antd\/(?:es|lib)\/(\w+)['"]/g;
+    // import Button from 'antd/es/button' / 'antd/es/checkbox/group'（子路径默认导入，
+    // 支持多段深路径；checkbox/group 形态归并为 Checkbox.Group 完整 key）
+    const defaultRe = /import\s+(\w+)\s+from\s+['"]antd\/(?:es|lib)\/([\w/-]+)['"]/g;
     let dm;
     while ((dm = defaultRe.exec(code)) !== null) {
-      const comp = dm[2];
-      if (comp) {
-        const cap = comp.charAt(0).toUpperCase() + comp.slice(1);
-        if (!components[cap]) components[cap] = [];
-        if (!components[cap].includes(relFile)) components[cap].push(relFile);
+      const sub = dm[2].split('/');
+      let comp;
+      if (sub.length === 2 && sub[1].toLowerCase() === 'group') {
+        const base = sub[0].charAt(0).toUpperCase() + sub[0].slice(1);
+        comp = `${base}.Group`;
+      } else {
+        const last = sub[sub.length - 1];
+        comp = last.charAt(0).toUpperCase() + last.slice(1);
       }
+      if (comp) {
+        if (!components[comp]) components[comp] = [];
+        if (!components[comp].includes(relFile)) components[comp].push(relFile);
+      }
+    }
+    // import * as antd from 'antd'（命名空间导入）：追 <alias.X> JSX 成员用法记入组件清单；
+    // 非 JSX 的 props 级用法静态不可判，记 warning 提示主 agent 人工复核
+    const nsRe = /import\s+\*\s+as\s+(\w+)\s+from\s+['"]antd['"]/g;
+    let nm2;
+    const nsAliases = [];
+    while ((nm2 = nsRe.exec(code)) !== null) nsAliases.push(nm2[1]);
+    for (const alias of nsAliases) {
+      const esc = alias.replace(/\$/g, '\\$&');
+      const memberRe = new RegExp('<' + esc + '\\.(\\w+)\\b', 'g');
+      let mm;
+      while ((mm = memberRe.exec(code)) !== null) {
+        const comp = mm[1];
+        if (!components[comp]) components[comp] = [];
+        if (!components[comp].includes(relFile)) components[comp].push(relFile);
+      }
+      scanWarnings.push(`${relFile}: 命名空间导入 antd（import * as ${alias}）——已扫 <${alias}.X> JSX 用法，非 JSX 成员用法请人工 grep 复核补全 antdComponents`);
+    }
+    // const { Button, Table } = require('antd')（CommonJS 解构）：按具名导入同权处理
+    const reqRe = /(?:const|let|var)\s*\{([^}]+)\}\s*=\s*require\(\s*['"]antd['"]\s*\)/g;
+    let rm2;
+    while ((rm2 = reqRe.exec(code)) !== null) {
+      const names = rm2[1].split(',').map(s => s.trim()).filter(Boolean);
+      for (const n of names) {
+        const clean = n.replace(/\s+as\s+\w+/, '').trim();
+        if (clean) {
+          if (!components[clean]) components[clean] = [];
+          if (!components[clean].includes(relFile)) components[clean].push(relFile);
+        }
+      }
+      scanWarnings.push(`${relFile}: CommonJS require('antd') 解构——已按具名导入记入，请人工复核用法形态`);
     }
     // import { SearchOutlined } from '@ant-design/icons'
     const iconRe = /import\s+\{([^}]+)\}\s+from\s+['"]@ant-design\/icons['"]/g;
@@ -311,6 +379,7 @@ function scanAntdImports() {
 
   stats.antdComponents = components;
   stats.antdIcons = Array.from(icons).sort();
+  stats.scanWarnings = scanWarnings;
 
   const compCount = Object.keys(components).length;
   if (compCount) {
@@ -360,7 +429,9 @@ function scanI18nUsage() {
       if (!result.antdLocaleImports.includes(lm[0])) result.antdLocaleImports.push(lm[0]);
     }
 
-    if (/dayjs\.locale\s*\(/.test(code)) {
+    // 两种判据：① 文件内调 dayjs.locale( 注册日期 locale；② 文件名形如 antd-zh-cn.js /
+    // antdLocale.js 的自写 antd locale 聚合文件（SKILL.md 步骤 3 据此删除）
+    if (/dayjs\.locale\s*\(/.test(code) || /^antd[-_.]?(zh|cn|locale)/i.test(name)) {
       if (!result.antdLocaleFiles.includes(relFile)) result.antdLocaleFiles.push(relFile);
     }
 
@@ -412,12 +483,16 @@ function scanIconCallSites() {
     let m;
     while ((m = iconRe.exec(code)) !== null) {
       const startPos = m.index;
-      // 窗口扩到 600 容纳多行 + 多 props 的调用点（原 300 可能截断 title/onClick）
-      const window = code.slice(startPos, startPos + 600);
       const lineNum = code.slice(0, startPos).split('\n').length;
 
-      const nameLitMatch = window.match(/name\s*=\s*["']([^"']+)["']/);
-      const nameDynMatch = window.match(/name\s*=\s*\{([^}]+)\}/);
+      // 截取本调用点整个 <Icon ...> 开标签（tagWindow 跳过字符串/{} 表达式内的 >，
+      // 防止溢出到相邻元素把别元素的 onClick/name 记进本站点——原 indexOf('/>') 探测
+      // 在 <Icon>children</Icon> 或相邻自闭合元素处会越界）。带 children 的形态只取
+      // 开标签（props 都在开标签上）。tagWindow 为下方 §4.6b 共享助手，函数声明提升可直接调用
+      const tagText = tagWindow(code, startPos);
+
+      const nameLitMatch = tagText.match(/(?:^|\s)name\s*=\s*["']([^"']+)["']/);
+      const nameDynMatch = tagText.match(/(?:^|\s)name\s*=\s*\{([^}]+)\}/);
 
       let nameValue = null;
       let nameType = 'none';
@@ -429,13 +504,6 @@ function scanIconCallSites() {
         nameValue = nameDynMatch[1].trim();
         nameType = 'dynamic';
       }
-
-      // 提取本调用点的交互 props 清单（含值签名，供下游 check 精确配对核对）
-      // 截取整个 <Icon ...> 标签（平衡 /> 或 </Icon>）
-      let tagEnd = window.indexOf('/>');
-      if (tagEnd < 0) tagEnd = window.indexOf('</Icon>');
-      if (tagEnd < 0) tagEnd = window.length;
-      const tagText = window.slice(0, tagEnd);
       const interactiveProps = [];
       let pm;
       // 逐 prop 匹配：prop名 = {值} / prop名 = "值" / prop名 = '值' / prop名（布尔简写）
@@ -736,7 +804,8 @@ function scanChartCallSites() {
     let cm;
     while ((cm = callRe.exec(code)) !== null) {
       const startPos = cm.index;
-      const window = code.slice(startPos, startPos + 300);
+      // 开标签精确截取（tagWindow 跳过字符串/{} 内的 >），防相邻元素 name= 污染本站点
+      const window = tagWindow(code, startPos);
       const lineNum = code.slice(0, startPos).split('\n').length;
 
       const nameLitMatch = window.match(/name\s*=\s*["']([^"']+)["']/);
@@ -814,9 +883,15 @@ const handoff = {
   },
   verification: null,
   migrationPlan: null,
-  notes: stats.scriptsExtracted
-    ? `提取了 ${stats.scriptsExtracted} 个 script 块到 _extracted/，文件名为推断需人工核对`
-    : '',
+  notes: [
+    stats.scriptsExtracted
+      ? `提取了 ${stats.scriptsExtracted} 个 script 块到 _extracted/，文件名为推断需人工核对`
+      : '',
+    nameCollisions.length
+      ? `推断文件名重名已自动改名（人工核对跨文件 import）：${nameCollisions.join(', ')}`
+      : '',
+    ...(stats.scanWarnings || []),
+  ].filter(Boolean).join('；'),
 };
 
 const handoffPath = path.join(resolvedOutput, '.umd-conversion.json');
