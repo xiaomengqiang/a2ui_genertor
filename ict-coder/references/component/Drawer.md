@@ -13,3 +13,8 @@
 - 不要设置 `closable={false}`；右上角关闭 X 使用默认行为。
 - 不要用 Drawer 承载强打断型的关键确认；强打断场景用 Modal。
 - 不要同时打开多个 Drawer 形成级联；需要分步时在同一抽屉内切换内容。
+- 不要设置 `extra`/`footer`/`footerStyle`——底部操作区自写 `<div className="app-drawer-footer">`。
+- 不要设置 `loading`。
+- 不要设置 `size`——用数字 `width`/`height` 替代。
+- 不要设置 `autoFocus`/`forceRender`/`afterOpenChange`/`keyboard`。
+- 不要使用函数形式的 `getContainer`、`closeIcon`、分段 `styles`/`classNames`。

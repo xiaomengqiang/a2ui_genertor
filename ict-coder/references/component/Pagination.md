@@ -21,3 +21,7 @@
 
 - 不要在数据量很少时分页。
 - 不要把 Pagination 放得远离所控制的内容。
+- 不要设置 `itemRender`。
+- 不要设置 `hideOnSinglePage`/`showLessItems`/`showTitle`/`responsive`。
+- 不要设置 `size`。
+- 不要设置 `align`/`simple`。

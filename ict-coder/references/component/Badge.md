@@ -20,3 +20,4 @@
 - 不要在 Table 内使用 Badge。
 - 不要用 Badge 表达分类或普通状态；此类信息使用 Tag。
 - 不要让 Badge 抢过锚点本身的视觉权重。
+- 不要设置 `size`/`title` 属性。

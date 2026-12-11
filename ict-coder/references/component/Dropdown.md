@@ -21,3 +21,10 @@
 - 不要用 Dropdown 替代 Select、主导航或复杂层级选择。
 - 不要在菜单项内放表单、图表或长段说明。
 - 不要在 `menu` 属性的 `items` 数据里设置 `danger` 属性。
+- 不要嵌套 `children` 实现多级子菜单；仅支持一级菜单。
+- 不要设置 `trigger=["contextMenu"]`。
+- 不要设置 `open`/`onOpenChange` 受控展开；展开状态由组件内部管理。
+- 不要设置 `placement="topCenter"/"bottomCenter"/"left"/"right"`。
+- 不要设置 `menu.selectable`/`menu.multiple`/`menu.selectedKeys`；Dropdown 是操作菜单，选值用 Select。
+- 不要设置 `menu.onSelect`。
+- 不要设置 `arrow`/`autoFocus`/`getPopupContainer`/`mouseEnterDelay`/`mouseLeaveDelay`/`destroyPopupOnHide`/`overlayClassName`/`overlayStyle`。

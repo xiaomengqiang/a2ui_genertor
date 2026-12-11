@@ -17,3 +17,7 @@
 - 不要用普通 Input 代替时间选择。
 - 不要混用多种时间格式，或在不需要时显示秒。
 - 不要使用开发组件不存在的属性或枚举值。
+- 不要设置 `allowClear`。
+- 不要设置 `open`/`onOpenChange`。
+- 不要设置 `disabledTime`/`hideDisabledOptions`/`hourStep`/`minuteStep`/`secondStep`。
+- 不要设置 `presets`/`showNow`/`suffixIcon`/`placement`/`popupClassName`/`bordered`/`variant`。

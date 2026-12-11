@@ -16,3 +16,6 @@
 - 不要用于互斥选择；使用 Radio。
 - 不要用于立即生效的开关；使用 Switch。
 - 不要写开发 API 未提供的半选属性。
+- 不要设置 `autoFocus`。
+- 不要使用 `<Checkbox.Group>` 包 `<Checkbox>` 的 children 嵌套形态——用 `options` 数据驱动。
+- 不要设置 `name`。

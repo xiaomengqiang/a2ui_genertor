@@ -6,7 +6,7 @@
 
 - `size` 只用默认的 `middle`，不使用 `large` / `small`。
 - `type` 分层使用：常规页签用默认的 `line`；`line` 内嵌套的次级页签才用 `card`。禁止使用 `type="editable-card"`。
-- 关闭页签用 item 的 `closable: true`，增加页签用 `tabBarExtraContent`；关闭和增加功能不改变 `type` 的层级选择。
+- 关闭页签用 item 的 `closable: true`；增加页签由业务维护 `items` 数组、配合外置新增按钮实现；关闭和增加功能不改变 `type` 的层级选择。
 - 通过 `items` 的 `children` 渲染面板内容时，children 的根容器加 **`padding-top: 1rem`**。
 
 ## 布局
@@ -19,6 +19,11 @@
 
 - 不要使用 `size="large"` / `size="small"`。
 - 禁止使用 `type="editable-card"`。
+- 不要设置 `tabBarExtraContent`。
 - 不要在最外层使用 `card`。
 - 不要用 Tabs 表示步骤流程或跨模块导航。
 - 不要混合同级和非同级内容。
+- 不要设置 `centered`/`tabBarGutter`/`animated`/`indicator`。
+- 不要设置 `addIcon`/`removeIcon`/`onEdit`。
+- 不要设置 `onTabScroll`/`renderTabBar`/`moreIcon`/`popupClassName`/`ghost`/`keyboard`。
+- 不要使用 `more`。

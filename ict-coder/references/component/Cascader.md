@@ -18,3 +18,4 @@ const [text, setText] = useState("");
 
 - 不要使用无 children 的内置选择框形态。
 - 不要使用 `prefix` 前缀装饰；附加内容用控件外的独立文本。
+- 不要设置 `virtual`/`listHeight`/`tagRender`。

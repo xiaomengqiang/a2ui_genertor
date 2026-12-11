@@ -17,3 +17,9 @@
 - 不要使用 `addonAfter` 或 `suffix` 附加单位/后缀内容；单位等附加信息放控件外的独立文本。
 - 不要使用 `prefix` 前缀装饰；左侧附加内容用控件外的独立文本。
 - 不要使用开发组件不存在的属性或枚举值。
+- 不要设置 `controls`（含 `controls={false}`）。
+- 不要设置 `formatter`/`parser`。
+- 不要设置 `size`。
+- 不要设置 `variant`/`bordered`。
+- 不要设置 `stringMode`/`decimalSeparator`/`keyboard`/`autoFocus`。
+- 不要设置 `onChangeComplete`/`onAfterChange`。

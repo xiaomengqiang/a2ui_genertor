@@ -229,6 +229,7 @@ const README_MD = `# [项目名称]
 - **图片资源放 \`public/uploads/\`**；新的 UMD 库（如 three.umd.js）放 \`public/library/\`
 - **不要修改下列文件**：\`public/library/\`（React/antd 运行时）、\`public/style/\`（token CSS）、\`public/shared/\`（icon/chart 共享件）
 - **每次修改后验证**：build 完成后运行 verify-build.mjs，确认 Babel 编译和渲染无错误
+- **禁用属性/功能的兜底**：一律用原生 HTML + CSS 自行实现，不杜撰 props、不加第三方库
 - **init.mjs 只跑一次**：修改会话中不要重新执行 init（幂等无害但无意义）
 `;
 
