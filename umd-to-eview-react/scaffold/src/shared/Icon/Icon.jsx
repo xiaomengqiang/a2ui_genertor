@@ -57,15 +57,89 @@ function getStyleValue(styleKey) {
   return iconConfig?.style?.find((s) => s.key === styleKey)?.value || styleKey;
 }
 
-// resolve an API color id from the requested hex against getConfig colors
+// 颜色探针（惰性创建并常驻 DOM）：借 getComputedStyle 把任意合法 CSS 颜色串
+// （#hex / rgb() / rgba() / 命名色 / hsl() / var()）解析为 rgb() 形式
+let _probe = null;
+function ensureProbe() {
+  if (_probe) return;
+  _probe = document.createElement("div");
+  _probe.style.display = "none"; // 不参与布局；不影响 computed color 与 var 自定义属性继承
+  document.documentElement.appendChild(_probe);
+}
+
+// computed color 形如 rgb(r, g, b) / rgba(r, g, b, a)（旧浏览器逗号）或 rgb(r g b) / rgb(r g b / a)
+// （新浏览器 CSS Color 4 空格+斜杠）。统一提取前 3 个数值、去 alpha → 大写 #RRGGBB
+function parseRgb(c) {
+  const m = c.match(/^rgba?\(([^)]+)\)$/i);
+  if (!m) return null;
+  const nums = m[1].match(/\d+(?:\.\d+)?%?/g);
+  if (!nums || nums.length < 3) return null;
+  const rgb = nums.slice(0, 3).map((p) => {
+    const n = p.endsWith("%") ? parseFloat(p) * 2.55 : parseFloat(p);
+    if (Number.isNaN(n)) return null;
+    return Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  });
+  if (rgb.some((x) => x == null)) return null;
+  return "#" + rgb.join("").toUpperCase();
+}
+
+// 单色段 → 大写 canonical #RRGGBB（去 alpha）；不可解析返回 null
+// 统一交 getComputedStyle 解析：#hex / rgb()/rgba() / 命名色 / hsl() / var() 均原生支持。
+// var(--x[, fallback]) 由浏览器在 computed 阶段展开（业务侧 var 恒定义、不嵌套）。
+// currentColor：跟随文本色，shim 无法感知 → 短路 null；未知格式/空 → null
+function toHexSingle(seg) {
+  if (seg == null) return null;
+  const s = String(seg).trim();
+  if (!s) return null;
+  if (s.toLowerCase() === "currentcolor") return null;
+  ensureProbe();
+  _probe.style.color = "";
+  _probe.style.color = s;
+  if (!_probe.style.color) return null; // specified 为空 → 浏览器拒绝（未知色/格式错误）
+  return parseRgb(getComputedStyle(_probe).color);
+}
+
+// 输入 -> canonical hex 的记忆缓存：同色只触发一次 getComputedStyle/style recalc。
+// 页面上大量图标共用少量主题色时，把数百次 computed 查询压到 ~主题色数。
+const _hexCache = new Map();
+
+// color（字符串或数组）→ 大写 canonical hex；多色逗号拼接；不可解析返回 null
+// 类型即语义：数组 = 多色（恒 hex 数组，逐段归一化）；字符串 = 单色（整体交 toHexSingle，
+// rgb()/hsl() 的内部逗号由浏览器解析，不在 JS 侧拆分）。结果按输入缓存。
+function toHexColor(color) {
+  if (color == null) return null;
+  const key = Array.isArray(color) ? "\x01" + color.join(",") : String(color);
+  if (_hexCache.has(key)) return _hexCache.get(key);
+  let out;
+  if (Array.isArray(color)) {
+    if (!color.length) out = null;
+    else {
+      const hexes = color.map((v) => toHexSingle(v));
+      out = hexes.some((h) => h == null) ? null : hexes.join(",");
+    }
+  } else {
+    out = toHexSingle(color);
+  }
+  _hexCache.set(key, out);
+  return out;
+}
+
+// resolve an API color id from the requested color against getConfig colors
+// 输入归一化为大写 canonical hex（多色逗号拼接）；调色板原样、仅 sort+忽略大小写比对；
+// 命中 → 返回调色板 id；未命中 → 返回原始 canonical hex（交 fetchSvg 的 encodeURIComponent 编码）；
+// color 缺失/不可解析 → 退 defaultColorId（行为不变）
 function resolveColorId(variant, colorHex) {
   const styleValue = getStyleValue(STYLE_KEY[variant] || "border");
   const colors = (iconConfig?.colors || []).filter((c) => c.style === styleValue);
-  if (colorHex) {
-    const m = colors.find((c) =>
-      c.value.split(",").map((v) => v.trim()).includes(colorHex)
-    );
+  const hex = toHexColor(colorHex);
+  if (hex) {
+    const inputKey = hex.split(",").map((s) => s.trim().toLowerCase()).sort().join(",");
+    const m = colors.find((c) => {
+      const palKey = c.value.split(",").map((v) => v.trim().toLowerCase()).sort().join(",");
+      return palKey === inputKey;
+    });
     if (m) return m.id;
+    return hex;
   }
   return defaultColorId || colors[0]?.id || "";
 }
