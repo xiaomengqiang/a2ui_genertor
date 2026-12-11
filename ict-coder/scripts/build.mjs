@@ -377,7 +377,6 @@ const CODE_BANNED = [
   { re: /\bnotification\.(?:open|success|info|warning|error|useNotification|destroy|config)\s*\(/, msg: "notification 命令式 API（改用声明式 state 驱动）" },
   { re: /\bvariant\s*=\s*["'](?:dashed|link)["']/, msg: "variant dashed/link（链接式操作用 <a> + var(--interactive-link)）" },
   { re: /\bclosable\s*=\s*\{\s*false\s*\}/, msg: "closable={false}（关闭 X 一律用默认行为）" },
-  { re: /<Cascader\b[^>]*\/>/, msg: "<Cascader/> 自闭合内置选择框形态（必须包裹 children 作为触发器）" },
   { re: /<Breadcrumb\.Item\b/, msg: "<Breadcrumb.Item> 子元素形态（用 items 数据驱动）" },
   { re: /\bInput\.Search\b/, msg: "Input.Search 不存在（用 Input + suffix 放大镜 + allowClear + onPressEnter）" },
   { re: /\bTimePicker\.RangePicker\b/, msg: "TimePicker.RangePicker 禁用（时间范围用 DatePicker.RangePicker + showTime）" },

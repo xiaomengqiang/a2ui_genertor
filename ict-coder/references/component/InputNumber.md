@@ -20,6 +20,5 @@
 - 不要设置 `controls`（含 `controls={false}`）。
 - 不要设置 `formatter`/`parser`。
 - 不要设置 `size`。
-- 不要设置 `variant`/`bordered`。
 - 不要设置 `stringMode`/`decimalSeparator`/`keyboard`/`autoFocus`。
 - 不要设置 `onChangeComplete`/`onAfterChange`。

@@ -15,5 +15,5 @@
 ## Don't
 - 不要把 status / 业务枚举 / 数据值插值成 `className`，如 `` className={`st st-${kind}`} ``、`` className={`st ${cond ? "st-a" : "st-b"}`} ``。
 - 不要为每种状态新建 CSS 类（如 `.st-warning` / `.st-success`），也不要重定义 `--color-tag-*` token。
-- 不要设置 `closeIcon` / `closable` 属性；如果用户要求标签可关闭/可移除，用原生 HTML + CSS 自行实现。
+- 不要设置 `closeIcon`属性；如果用户要求标签可关闭/可移除，用原生 HTML + CSS 自行实现。
 - 不要使用 `Tag.CheckableTag`——无对应实现，需要可选中标签用 `Tag` + `onClick` + `color` 切换选中态。
