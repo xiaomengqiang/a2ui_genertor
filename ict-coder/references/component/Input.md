@@ -22,7 +22,13 @@
 
 - 不要给 Input 使用属于 Select 的 `showSearch` 属性。
 - 不要使用 `addonAfter` 附加文字；后缀信息用 `suffix` 或控件外独立文本。
+- 不要使用 `addonBefore` 附加文字；前置信息用控件外的独立文本。
 - 不要使用 `prefix` 前缀装饰；左侧附加内容用控件外的独立文本或图标。
 - 不要用普通 Input 代替数字、日期、时间等已有专用组件。
 - 不要使用开发组件不存在的属性或枚举值。
 - 不要试图用 Input 组件做多行输入，多行输入应当使用 TextArea 组件。
+- 不要设置 `showCount`。
+- 不要设置 `variant`/`bordered`。
+- 不要设置 `Input.Password` 的 `visibilityToggle`/`iconRender`。
+- 不要设置 TextArea 的 `autoSize`（含 `{minRows, maxRows}`）与 `onResize`。
+- 不要设置 TextArea 的 `size`。

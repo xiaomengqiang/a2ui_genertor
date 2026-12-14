@@ -20,3 +20,7 @@
 - 不要用 Breadcrumb 替代主导航、Tabs 或 Steps。
 - 不要为了凑层级添加虚假路径。
 - 不要使用开发组件不存在的属性或枚举值。
+- 不要在 `items` 数据里设置 `menu` 属性，也不要在 `title` / label 中包 `<Dropdown>` 实现下拉。
+- 不要设置 `items[].dropdownProps`/`items[].className`/。
+- 不要使用 `itemRender` 自定义单项渲染。
+- 不要使用 `<Breadcrumb.Item>` 子元素形态（含 `overlay`）——用 `items` 数据驱动。

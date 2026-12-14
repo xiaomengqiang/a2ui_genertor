@@ -307,7 +307,7 @@ if (importErrors.length) {
 }
 
 // --- Banned antd components (布局/装饰类 — 须用 H5 + CSS 或组件组合实现) ---
-const ANTD_BANNED = ["Layout", "Grid", "Row", "Col", "Flex", "Space", "Card", "Skeleton", "Masonry", "Popconfirm", "Watermark", "Typography", "List", "Listy", "QRCode", "Tour", "Statistic", "FloatButton", "Mentions", "Descriptions", "Affix", "Avatar", "Transfer", "Result", "Upload", "Alert", "AutoComplete", "Splitter", "Image", "Calendar", "Form", "Collapse"];
+const ANTD_BANNED = ["Layout", "Grid", "Row", "Col", "Flex", "Space", "Card", "Skeleton", "Masonry", "Popconfirm", "Watermark", "Typography", "List", "Listy", "QRCode", "Tour", "Statistic", "FloatButton", "Mentions", "Descriptions", "Affix", "Avatar", "Transfer", "Result", "Upload", "Alert", "AutoComplete", "Splitter", "Image", "Calendar", "Form", "Collapse", "Progress", "ColorPicker", "Anchor"];
 const bannedHits = [];
 for (const mod of modules) {
   for (const n of mod.antdNames) {
@@ -326,31 +326,155 @@ if (bannedHits.length) {
   process.exit(1);
 }
 
-// --- Banned antd props ---
-const PROPS_BANNED = ["addonAfter", "prefix", "optionType"];
+// --- Banned antd props（全局词唯一、低误伤；高频词走 SCOPED_BANNED。来源：antd-api-shield 屏蔽清单） ---
+const PROPS_BANNED = [
+  "addonAfter", "addonBefore", "prefix", "optionType",
+  "closeIcon", "bordered", "htmlType", "showCount", "autoSize",
+  "orientationMargin", "tabBarExtraContent", "addIcon", "removeIcon",
+  "onTabScroll", "renderTabBar", "moreIcon", "popupClassName", "itemRender", "hideOnSinglePage",
+  "tagRender", "optionRender", "treeCheckStrictly", "showCheckedStrategy", "labelInValue",
+  "characterRender", "tooltips", "imageStyle", "initialSlide", "beforeChange", "slickGoTo",
+  "overlayStyle", "overlayClassName", "getPopupContainer", "destroyPopupOnHide",
+  "mouseEnterDelay", "mouseLeaveDelay", "wrapperClassName", "forceRender", "modalRender",
+  "afterOpenChange", "getContainer", "stringMode", "decimalSeparator", "onChangeComplete",
+  "treeDataSimpleMode", "filterTreeNode", "showLine", "fullscreenIndicator",
+  // ↓ 依据 spec（人工刷新版）Don't 追加；autoFocus/ghost/keyboard/plain 等高频词走 SCOPED_BANNED
+  "footerStyle", "afterClose", "dropdownProps", "dotPosition",
+  "adaptiveHeight", "waitForAnimate", "pauseOnHover", "swipeToSlide",
+  "disabledDate", "disabledTime", "hideDisabledOptions", "hourStep", "minuteStep", "secondStep", "showNow",
+  "inputReadOnly", "defaultPickerValue", "pickerValue", "cellRender", "dateRender", "nextIcon", "prevIcon",
+  "visibilityToggle", "iconRender", "onAfterChange", "buttonStyle", "dropdownRender",
+  "defaultActiveFirstOption", "tokenSeparators",
+  "trackStyle", "handleStyle", "railStyle", "dotStyle", "draggableTrack",
+  "onEdit", "showLessItems", "showTitle",
+  "overlayInnerStyle", "destroyTooltipOnHide", "autoAdjustOverflow", "builtinPlacements",
+  "colSpan", "rowSpan", "getCheckboxProps", "rowExpandable", "filterMode", "filterMultiple",
+  "defaultExpandAll", "defaultExpandedKeys", "defaultCheckedKeys", "defaultSelectedKeys", "autoExpandParent", "defaultExpandParent",
+  "showIcon", "switcherIcon", "loadedKeys", "disableCheckbox", "inlineIndent",
+];
 const propBannedHits = [];
 for (const mod of modules) {
   for (const p of PROPS_BANNED) {
     const propRe = new RegExp(`\\b${p}\\b`);
-    if (propRe.test(mod.code)) propBannedHits.push(`${mod.label}: ${p}`);
+    if (propRe.test(mod.code)) propBannedHits.push(`${mod.label}: prop「${p}」`);
   }
 }
-// --- Banned code patterns (子组件/形态) ---
+// --- Banned code patterns（子组件/形态/命令式 API — 来源 antd-api-shield 屏蔽清单） ---
 const CODE_BANNED = [
   { re: /\bRadio\.Button\b/, msg: "Radio.Button 按钮形态" },
+  { re: /\bTag\.CheckableTag\b/, msg: "Tag.CheckableTag（改 Tag + onClick + color 切换选中态）" },
+  { re: /\btype\s*=\s*["'](?:editable-card|line-card)["']/, msg: "Tabs type editable-card/line-card（仅 line/card）" },
+  { re: /\btype\s*=\s*["'](?:dashed|link)["']/, msg: "Button type dashed/link（链接式操作用 <a> + var(--interactive-link)）" },
+  { re: /\btype\s*=\s*["'](?:inline|navigation)["']/, msg: "Steps type inline/navigation（仅默认形态）" },
+  { re: /\bmode\s*=\s*["']horizontal["']/, msg: "Menu mode=horizontal（横向导航用原生 HTML + CSS 手写）" },
+  { re: /\bmode\s*=\s*["']tags["']/, msg: "Select mode=tags（新建能力迁移丢失）" },
+  { re: /\btrigger\s*=\s*(?:["']contextMenu["']|\{\s*\[\s*["']contextMenu["'])/, msg: "右键触发场景（Dropdown/Popover/Tooltip，含数组形态）" },
+  { re: /\bdanger\s*:\s*true\b/, msg: "菜单项数据 danger: true（Dropdown/Menu items）" },
+  { re: /\bmenu\s*:\s*[\[{]/, msg: "items 数据内嵌 menu（Breadcrumb 下拉）" },
+  { re: /\bstyles\s*=\s*\{\{/, msg: "antd styles 分区样式 prop（组件换肤统一走 public/style/ant.css）" },
+  { re: /\bModal\.(?:confirm|info|success|warning|error|useModal|destroyAll)\b/, msg: "Modal 命令式 API（改用 <MessageDialog> + state 驱动）" },
+  { re: /\bmessage\.(?:open|loading|info|success|error|warning|warn|useMessage|destroy|config)\s*\(/, msg: "message 命令式 API（改用声明式 state 驱动）" },
+  { re: /\bnotification\.(?:open|success|info|warning|error|useNotification|destroy|config)\s*\(/, msg: "notification 命令式 API（改用声明式 state 驱动）" },
+  { re: /\bvariant\s*=\s*["'](?:dashed|link)["']/, msg: "variant dashed/link（链接式操作用 <a> + var(--interactive-link)）" },
+  { re: /\bclosable\s*=\s*\{\s*false\s*\}/, msg: "closable={false}（关闭 X 一律用默认行为）" },
+  { re: /<Breadcrumb\.Item\b/, msg: "<Breadcrumb.Item> 子元素形态（用 items 数据驱动）" },
+  { re: /\bInput\.Search\b/, msg: "Input.Search 不存在（用 Input + suffix 放大镜 + allowClear + onPressEnter）" },
+  { re: /\bTimePicker\.RangePicker\b/, msg: "TimePicker.RangePicker 禁用（时间范围用 DatePicker.RangePicker + showTime）" },
+  { re: /<Step\b/, msg: "<Step> 子元素 JSX 形态（步骤数据一律 items 数组提供）" },
+  { re: /\btype\s*:\s*["'](?:group|divider)["']/, msg: "Menu items 内嵌 type: group/divider 分组项（拍平为一级菜单）" },
+  { re: /\bokType\s*=\s*["'](?:link|dashed|ghost|text)["']/, msg: "Modal okType link/dashed/ghost/text（主按钮保持默认 primary）" },
+  { re: /\bcharacter\s*=\s*\{\s*\(/, msg: "Rate 函数式 character（不支持自定义图标渲染）" },
+  { re: /\bplaceholder\s*=\s*\{\[/, msg: "placeholder 数组形态（RangePicker 不设数组起止 placeholder）" },
+  { re: /\barrow\s*=\s*\{\{[^}]*\bpointAtCenter\b/, msg: "arrow={{ pointAtCenter }}（箭头用默认行为）" },
+  { re: /\bclassNames\s*=\s*\{\{/, msg: "antd classNames 分区样式 prop（样式统一走 public/style/ant.css）" },
+  { re: /\bcheckStrictly\s*:\s*true\b/, msg: "rowSelection.checkStrictly（父子选中关联固定，不拆分）" },
+  { re: /\bpagination\s*=\s*\{\{(?!(?:[^{}]|\{[^{}]*\})*\bshowTotal\b)/, msg: "pagination 缺 showTotal（必须显示总记录数）" },
+  { re: /\bpagination\s*=\s*\{\{(?!(?:[^{}]|\{[^{}]*\})*\bshowSizeChanger\s*:\s*true\b)/, msg: "pagination 缺 showSizeChanger: true" },
+  { re: /\bpagination\s*=\s*\{\{(?!(?:[^{}]|\{[^{}]*\})*\bshowQuickJumper\b)/, msg: "pagination 缺 showQuickJumper（含 goButton）" },
+  { re: /<Carousel\b[^<]*?\barrows\s*=\s*\{\s*true\s*\}/, msg: "<Carousel arrows={true}>（必须显式 arrows={false}）" },
+  { re: /\bPRESENTED_IMAGE/, msg: "Empty.PRESENTED_IMAGE_*（统一用 ./public/uploads/empty.svg）" },
 ];
 for (const mod of modules) {
   for (const { re, msg } of CODE_BANNED) {
     if (re.test(mod.code)) propBannedHits.push(`${mod.label}: ${msg}`);
   }
 }
-// --- Component-scoped banned props: InputNumber.suffix（Input 的 suffix 搜索场景不受影响） ---
+// --- Component-scoped banned props（高频词限定组件，避免全局误伤） ---
+const SCOPED_BANNED = [
+  { re: /<Tabs\b[^<]*?\bmore(?=\s*=[^=]|[\s/>])/gs, msg: "<Tabs more>（无对应实现）" },
+  { re: /<Breadcrumb\b[^<]*?\bmenu\s*=/gs, msg: "<Breadcrumb menu>（面包屑禁下拉）" },
+  { re: /<InputNumber\b[^<]*?\bsuffix\s*=/gs, msg: "<InputNumber suffix>（Input 搜索框 suffix 不受影响）" },
+  { re: /<InputNumber\b[^<]*?\b(?:controls|formatter|parser|size)\s*=/gs, msg: "<InputNumber controls/formatter/parser/size>" },
+  { re: /<Select\b[^<]*?\bfieldNames\s*=/gs, msg: "<Select fieldNames>" },
+  { re: /<Tree\b[^<]*?\bfieldNames\s*=/gs, msg: "<Tree fieldNames>（字段固定 id/text）" },
+  { re: /<TreeSelect\b[^<]*?\bfieldNames\s*=/gs, msg: "<TreeSelect fieldNames>" },
+  { re: /<(?:Cascader|TreeSelect)\b[^<]*?\b(?:virtual|listHeight)\s*=/gs, msg: "<Cascader/TreeSelect virtual/listHeight>" },
+  { re: /<Slider\b[^<]*?\b(?:marks|tooltip|vertical|reverse|step)\s*=/gs, msg: "<Slider marks/tooltip/vertical/reverse/step>" },
+  { re: /<Switch\b[^<]*?\bonClick\s*=/gs, msg: "<Switch onClick>（用 onChange）" },
+  { re: /<Table\b[^<]*?\b(?:summary|rowClassName)\s*=/gs, msg: "<Table summary/rowClassName>" },
+  { re: /<Table\b[^<]*?\bsticky(?=\s*=[^=]|[\s/>])/gs, msg: "<Table sticky>" },
+  { re: /<Drawer\b[^<]*?\bfooter\s*=/gs, msg: "<Drawer footer>（footer 区块自写）" },
+  { re: /<Empty\b[^<]*?\bimage\s*=/gs, msg: "<Empty image>（统一 ./public/uploads/empty.svg）" },
+  { re: /<(?:Spin|Steps)\b[^<]*?\b(?:percent|initial)\s*=/gs, msg: "<Spin/Steps percent/initial>" },
+  { re: /<Carousel\b[^<]*?\b(?:effect|easing)\s*=/gs, msg: "<Carousel effect/easing>" },
+  // ↓ 依据 spec（人工刷新版）Don't 追加
+  { re: /<Badge\b[^<]*?\b(?:status|color|size|title)\s*=/gs, msg: "<Badge status/color/size/title>（Badge 只用默认形态，其他用原生 HTML + CSS）" },
+  { re: /<(?:Radio|Pagination|Drawer)\b[^<]*?\bsize\s*=/gs, msg: "<Radio/Pagination/Drawer size>（不设尺寸；Drawer 用数字 width/height）" },
+  { re: /<(?:Switch|Segmented|Tabs)\b[^<]*?\bsize\s*=\s*["'](?:small|large)["']/gs, msg: "<Switch/Segmented/Tabs size=small|large>（只用默认档）" },
+  { re: /<(?:Button|Select|Drawer)\b[^<]*?\bloading(?=\s*=[^=]|[\s/>])/gs, msg: "<Button/Select/Drawer loading>（加载反馈用业务 state 驱动）" },
+  { re: /<Drawer\b[^<]*?\bextra\s*=/gs, msg: "<Drawer extra>（右上角操作区自写）" },
+  { re: /<Button\b[^<]*?\b(?:href|target)\s*=/gs, msg: "<Button href/target>（链接式操作用 <a> + var(--interactive-link)）" },
+  { re: /<(?:Checkbox|RadioGroup|Radio)\b[^<]*?\bname\s*=/gs, msg: "<Checkbox/Radio name>（label 关联用 id + htmlFor）" },
+  { re: /<Input\b[^<]*?\bshowSearch(?=\s*=[^=]|[\s/>])/gs, msg: "<Input showSearch>（showSearch 属于 Select）" },
+  { re: /<Input\.TextArea\b[^<]*?\b(?:size|onResize)\s*=/gs, msg: "<Input.TextArea size/onResize>（TextArea 不设尺寸）" },
+  { re: /<(?:DatePicker|TimePicker)\b[^<]*?\b(?:allowClear|open|onOpenChange|order|placement|mode|variant|presets|onSelect|suffixIcon|separator|ranges)(?=\s*=[^=]|[\s/>])/gs, msg: "<DatePicker/TimePicker 禁设项>（allowClear/open/order/placement/mode/variant/presets/onSelect/suffixIcon/separator/ranges；allowClear 仅 Input 搜索框可用）" },
+  { re: /<(?:Input|Select|Divider)\b[^<]*?\bvariant\s*=/gs, msg: "<Input/Select/Divider variant>（不设 variant）" },
+  { re: /<Dropdown\b[^<]*?\b(?:open|onOpenChange|arrow|autoFocus)(?=\s*=[^=]|[\s/>])/gs, msg: "<Dropdown open/onOpenChange/arrow/autoFocus>（展开与箭头用默认行为）" },
+  { re: /<Dropdown\b[^<]*?\bplacement\s*=\s*["'](?:topCenter|bottomCenter|left|right)["']/gs, msg: "<Dropdown placement 四枚举禁用>（选不会溢出的角位）" },
+  { re: /<(?:Popover|Tooltip)\b[^<]*?\b(?:open|onOpenChange|zIndex|fresh)(?=\s*=[^=]|[\s/>])/gs, msg: "<Popover/Tooltip open/zIndex/fresh>（展开状态由内部管理）" },
+  { re: /<Tooltip\b[^<]*?\bcolor\s*=/gs, msg: "<Tooltip color>（提示底色用默认）" },
+  { re: /<Spin\b[^<]*?\bdelay\s*=/gs, msg: "<Spin delay>（不支持延迟显示）" },
+  { re: /<Segmented\b[^<]*?\b(?:vertical|block)(?=\s*=[^=]|[\s/>])/gs, msg: "<Segmented vertical/block>（竖向/块状用原生 HTML + CSS）" },
+  { re: /<Pagination\b[^<]*?\b(?:align|simple)\s*=/gs, msg: "<Pagination align/simple>（不设对齐与简易形态）" },
+  { re: /<Slider\b[^<]*?\bincluded\s*=/gs, msg: "<Slider included>（不设分段包含逻辑）" },
+  { re: /<TreeSelect\b[^<]*?\b(?:maxTagCount|maxTagPlaceholder|treeNodeFilterProp|suffixIcon|notFoundContent)\s*=/gs, msg: "<TreeSelect maxTagCount 系列禁设>" },
+  { re: /<(?:Tree|Table|Menu)\b[^<]*?\bexpandIcon\s*=/gs, msg: "<Tree/Table/Menu expandIcon>（展开图标不定制）" },
+  { re: /<Tabs\b[^<]*?\b(?:centered|tabBarGutter|animated|indicator|ghost|keyboard)(?=\s*=[^=]|[\s/>])/gs, msg: "<Tabs centered/tabBarGutter/animated/indicator/ghost/keyboard>" },
+  { re: /<Tag\b[^<]*?\b(?:closable|className\s*=\s*\{)/gs, msg: "<Tag closable / className 插值>（可关闭标签用原生 HTML + CSS；颜色一律 color prop）" },
+  { re: /<Table\b[^<]*?\b(?:title|footer)\s*=/gs, msg: "<Table title/footer>（表格头尾工具区自写）" },
+  { re: /<(?:Pagination|Table)\b[^<]*?\bresponsive(?=\s*=[^=]|[\s/>])/gs, msg: "<Pagination/Table responsive>" },
+  { re: /<(?:Checkbox|Rate|Switch|Slider|Drawer|Dropdown|InputNumber)\b[^<]*?\bautoFocus(?=\s*=[^=]|[\s/>])/gs, msg: "<autoFocus>（不自动聚焦）" },
+  { re: /<(?:Button|Tabs)\b[^<]*?\bghost(?=\s*=[^=]|[\s/>])/gs, msg: "<Button/Tabs ghost>（幽灵形态禁用）" },
+  { re: /<(?:Drawer|Tabs|Slider|InputNumber)\b[^<]*?\bkeyboard(?=\s*=[^=]|[\s/>])/gs, msg: "<keyboard>（键盘行为用默认）" },
+  { re: /<Divider\b[^<]*?\bplain(?=\s*=[^=]|[\s/>])/gs, msg: "<Divider plain>（不设纯文字形态）" },
+];
 for (const mod of modules) {
-  const inumSuffixRe = /<InputNumber\b[^<]*?\bsuffix\s*=/gs;
-  if (inumSuffixRe.test(mod.code)) propBannedHits.push(`${mod.label}: <InputNumber suffix>`);
+  for (const { re, msg } of SCOPED_BANNED) {
+    if (re.test(mod.code)) propBannedHits.push(`${mod.label}: ${msg}`);
+  }
+}
+// --- Required explicit props（eview 默认值反向坑：依赖默认值 → 迁移后静默 bug） ---
+const REQUIRED_PROPS = [
+  { tag: "Carousel", prop: "arrows", why: "必须显式 arrows={false}，不依赖默认值" },
+  { tag: "Steps", prop: "labelPlacement", why: "必须显式 labelPlacement=\"horizontal\"" },
+  { tag: "Modal", prop: "centered", why: "必须设置 centered 使弹窗垂直居中" },
+  { tag: "Spin", prop: "size", why: "必须按场景显式传 size（small/default/large 三档）" },
+  { tag: "Table", prop: "sortDirections", why: "必须显式 sortDirections={[\u0022ascend\u0022, \u0022descend\u0022, \u0022ascend\u0022]}" },
+  { tag: "Table", prop: "showSorterTooltip", why: "必须显式 showSorterTooltip={false}" },
+  { tag: "Pagination", prop: "showTotal", why: "必须设置 showTotal 显示总记录数" },
+  { tag: "InputNumber", prop: "mode", why: "必须 mode=\u0022spinner\u0022 形态" },
+  // 待转换侧确认后启用（写入的是 antd 不存在的 prop，靠 umd-to-eview 消费）：
+  // { tag: "Tabs", prop: "draggable", why: "eview Tab draggable 默认 true" },
+  // { tag: "Tree", prop: "enableMultiSelect", why: "eview Tree 默认 true，单选树迁移后行为反转" },
+];
+for (const mod of modules) {
+  for (const { tag, prop, why } of REQUIRED_PROPS) {
+    const missRe = new RegExp(`<${tag}\\b(?![^<]*?\\b${prop}\\b)`);
+    if (missRe.test(mod.code)) propBannedHits.push(`${mod.label}: <${tag}> 必须显式声明 ${prop} — ${why}`);
+  }
 }
 if (propBannedHits.length) {
-  console.error("FAIL  禁用的 antd 属性 — 附加内容放控件外（Input 搜索框 suffix 除外）:");
+  console.error("FAIL  禁用的 antd 属性/用法 — 需要该功能时用原生 HTML + CSS 自行实现（详见对应组件 spec 的 Don't）:");
   for (const h of [...new Set(propBannedHits)]) console.error(`  ${h}`);
   process.exit(1);
 }

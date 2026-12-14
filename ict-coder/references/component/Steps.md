@@ -4,6 +4,7 @@
 
 ## 使用规则
 
+- 必须显式设置 `labelPlacement="horizontal"`。
 - 错误步骤必须同时提供原因或下一步动作，不能只靠颜色表达。
 
 ## 布局
@@ -21,7 +22,11 @@
 
 ## Don't
 
-- 不使用 `type="inline"` 和 `type="navigation"`。
 - 不要用 Steps 替代 Tabs 或普通导航。
 - 不要把非线性状态强行组织成步骤。
 - 不要在步骤节点内放复杂表单或图表。
+- 不要设置 `type` 属性。
+- 不要设置 `percent`。
+- 不要设置 `initial`。
+- 不要设置 `progressDot`。
+- 不要用 `<Step>` 子元素 JSX 形态，步骤数据一律通过 `items` 数组提供。

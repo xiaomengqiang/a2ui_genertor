@@ -12,4 +12,7 @@
 - 不要用于多选；使用 Checkbox。
 - 不要用于长列表；使用 Select。
 - 禁止使用 `Radio.Button` 和 `optionType="button"` 按钮形态；视图/模式切换使用 Segmented，表单内的单选字段使用 Radio 普通形态。
+- 不要设置 `buttonStyle`。
 - 不要使用开发组件不存在的属性或枚举值。
+- 不要设置 `size`。
+- 不要用 children 嵌套 `<Radio>` 的写法，选项一律通过 `options` 数组提供。

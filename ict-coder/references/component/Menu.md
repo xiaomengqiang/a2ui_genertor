@@ -15,3 +15,7 @@
 
 - 一级菜单项可带图标，二级子项不带图标。
 - 侧边栏容器宽度固定：展开 **`16rem`**，收起 **`3rem`**。
+
+## Don't
+
+- 不要设置 `danger`/`type="group"`/`type="divider"`/`theme="dark"`/`inlineIndent`/`expandIcon`/`multiple`/`selectable`。

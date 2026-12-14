@@ -16,3 +16,8 @@
 - 不要设置 `closable={false}`；右上角关闭 X 使用默认行为。
 - 不要用 Modal 承载需要常驻或并行查看的内容；常驻内容用页面区域或抽屉。
 - 不要让两个 Modal 同时打开承担同一流程；嵌套弹窗会破坏焦点与可达性。
+- 不要设置 `modalRender`/`forceRender`/`afterOpenChange`/`afterClose`。
+- 不要设置 `getContainer` 函数形态。
+- 不要调用 `Modal.useModal()`/`Modal.confirm()` 等命令式方法及 instance 的 `.update()`/`.close()`/`.destroy()`，用声明式 state 驱动。
+- 不要设置 `okType` 为 `link`/`dashed`/`ghost`/`text`。
+- 不要在 `okButtonProps`/`cancelButtonProps` 里设置 `loading`/`icon`/`htmlType`。

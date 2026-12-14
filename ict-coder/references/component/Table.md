@@ -31,3 +31,8 @@
 - 不要手动画分页、复选列、排序或筛选。
 - 不要把标准表格行做成 Card。
 - 不要在操作列使用 Button 组件，一律使用纯图标 `<Icon>`。
+- 不要使用 `colSpan`/`rowSpan`。
+- 不要使用 `summary`/`sticky`/`rowClassName`。
+- 不要设置 `rowSelection.getCheckboxProps`/`rowSelection.checkStrictly` 与 `expandable.expandIcon`/`expandable.rowExpandable`。
+- 不要使用 `responsive` 属性与聚合回调 `onChange(pagination, filters, sorter, extra)`。
+- 不要使用列级 `filterMode`/`filterMultiple`。

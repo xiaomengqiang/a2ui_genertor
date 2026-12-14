@@ -24,3 +24,7 @@
 - 不要用 `type="link"`，所有的链接式操作（表格数据链接、卡片右上角操作、表单辅助链接等）全都使用 `<a>` + `var(--interactive-link)` 替代。
 - 不要使用纯图标的 Button；所有纯图标场景一律用 Icon 组件替代，包括但不限于表格操作列、卡片工具栏、页头操作区等。
 - 不要用 Button 代替 Checkbox、Radio、Switch 或 Tag。
+- 不要设置 `htmlType`（尤其 `submit`/`reset`）。
+- 不要设置 `ghost`。
+- 不要设置 `href`/`target`——用 `<a>` + `var(--interactive-link)` 替代。
+- 不要设置 `loading`。

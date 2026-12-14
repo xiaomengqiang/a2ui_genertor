@@ -95,7 +95,7 @@ NOT supported:
 - `export default` must be a named function declaration (`export default function App()`)
 - Page entry file must be `app.jsx`
 - Relative imports must include file extensions (`./src/views/device-table/index.jsx`, no omitting `.jsx`/`.js`/`.css`)
-- Banned antd components: `Layout` `Grid(Row/Col)` `Flex` `Space` `Card` `Skeleton` `Masonry` `Popconfirm` `Watermark` `Typography` `List` `Listy` `QRCode` `Tour` `Statistic` `FloatButton` `Mentions` `Descriptions` `Affix` `Avatar` `Transfer` `Result` `Upload` `Alert` `AutoComplete` `Splitter` `Image` `Calendar` `Form(Form.Item)` `Collapse`. If needed, use pure H5 or existing component combinations instead.
+- Banned antd components: `Layout` `Grid(Row/Col)` `Flex` `Space` `Card` `Skeleton` `Masonry` `Popconfirm` `Watermark` `Typography` `List` `Listy` `QRCode` `Tour` `Statistic` `FloatButton` `Mentions` `Descriptions` `Affix` `Avatar` `Transfer` `Result` `Upload` `Alert` `AutoComplete` `Splitter` `Image` `Calendar` `Form(Form.Item)` `Progress` `ColorPicker` `Anchor` `Collapse`. If needed, use pure H5 or existing component combinations instead.
 
 ### Icon usage
 
@@ -157,7 +157,7 @@ node scripts/build.mjs --dir "{SCAFFOLD_DIR}"
 
 - `build.mjs` bundles all page source modules into one self-running `index.page.html` (local UMD libraries + Design Token CSS + antd skin + Lucide icons).
 - **WARN**: unknown icon names, hardcoded hex — safe to ignore.
-- **FAIL**: read the error, fix the source, re-run `build.mjs`.
+- **FAIL**: read the error, fix the source — for genuinely needed features, use native HTML + CSS; re-run `build.mjs`.
 
 ## Step 4 — Verify (MANDATORY)
 
@@ -199,7 +199,7 @@ When modifying an existing page, **do NOT regenerate from scratch or edit `index
 - No `import * as`, no aliased imports (`{ a as b }`) — see Import contract
 - No npm packages beyond react/react-dom/antd/dayjs/react-intl — see Import contract
 - No `@ant-design/icons` — use Lucide Icon — see Import contract
-- Banned antd components: `Layout` `Grid(Row/Col)` `Flex` `Space` `Card` `Skeleton` `Masonry` `Popconfirm` `Watermark` `Typography` `List` `Listy` `QRCode` `Tour` `Statistic` `FloatButton` `Mentions` `Descriptions` `Affix` `Avatar` `Transfer` `Result` `Upload` `Alert` `AutoComplete` `Splitter` `Image` `Calendar` `Form(Form.Item)` `Collapse` — use H5 or existing components when needed — see Import contract
+- Banned antd components: `Layout` `Grid(Row/Col)` `Flex` `Space` `Card` `Skeleton` `Masonry` `Popconfirm` `Watermark` `Typography` `List` `Listy` `QRCode` `Tour` `Statistic` `FloatButton` `Mentions` `Descriptions` `Affix` `Avatar` `Transfer` `Result` `Upload` `Alert` `AutoComplete` `Splitter` `Image` `Calendar` `Form(Form.Item)` `Progress` `ColorPicker` `Anchor` `Collapse` — use H5 or existing components when needed — see Import contract
 - `export default` must be a named function declaration; page entry must be `app.jsx` — see Import contract
 - Relative imports must include file extensions (`.jsx`/`.js`/`.css`) — see Import contract
 - No bare `:root`/`.dark` selectors in component CSS — see Styling rule 3
@@ -207,6 +207,7 @@ When modifying an existing page, **do NOT regenerate from scratch or edit `index
 - No antd darkAlgorithm or React-state theme switching — see Styling rule 3
 - No inventing antd component props — use standard Ant Design 5.29.3 API; every component must follow `references/component/{Name}.md` specs
 - No stretch-only elastic chart layout without the height-feedback loop cuts — see [references/component/Chart.md](references/component/Chart.md) § Stability
+- Any banned prop/pattern/component whose feature is genuinely needed: implement it with native HTML + CSS — never invent antd props, never add libraries
 
 ---
 
