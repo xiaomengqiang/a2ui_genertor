@@ -9,9 +9,9 @@
 //        dayjs              → dayjs (dayjs.min.js UMD)
 //        @ant-design/icons  → FAIL(本 skill 一律使用 Lucide Icon 组件)
 //   3. 剥离 import/export 语句(固定模式),模块包进 IIFE 共享一个 __export 池
-//   4. 提取使用到的 Lucide 图标(扫描 name="x" / icon: "x" 等模式),
+//   4. 提取使用到的 Lucide 图标(扫描 src="...icons/xxx.svg" / icon: "x" 等模式),
 //      在 lucide-icon-nodes.json(1777 icons)中校验,非 Lucide 名 → WARN,
-//      将图标 nodes 注入 shared/icon.jsx 模块(const LUCIDE = {...})
+//      为每个用到的图标生成实体 SVG 文件到 public/uploads/icons/
 //   5. 内联全部产物 — base/light/theme/dark/ant 五层 CSS 进 <style>
 //      (font url() 重写为 HTML 根相对路径),
 //      React/ReactDOM/dayjs/antd/Babel 保持本地 public/library 引用
@@ -21,7 +21,9 @@
 // Usage:  node build.mjs --dir "<scaffold path>"
 
 import { readFile, writeFile } from "node:fs/promises";
-import { extname, resolve, dirname } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { extname, resolve, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // --- parse --dir argument (the scaffold path to build) ---
 const args = process.argv.slice(2);
@@ -38,8 +40,7 @@ const STYLE_DIR = resolve(ROOT, "public/style");
 // 五层样式加载序: base(基础色阶) → light(:root 语义) → theme(终极语义别名) → dark(.dark 覆盖)
 // → ant(antd 组件换肤层,.dark 规则随暗色生效)
 const STYLE_FILES = ["base.css", "light.css", "theme.css", "dark.css", "ant.css"].map((f) => resolve(STYLE_DIR, f));
-const LUCIDE_JSON = resolve(ROOT, "public/library/lucide-icon-nodes.json");
-const ICONS_MODULE = "public/shared/icon.jsx";
+const LUCIDE_JSON = resolve(dirname(fileURLToPath(import.meta.url)), "lucide-icon-nodes.json");
 
 // Matches: import [Def,] [Def2] [{ named, names }] from "source";
 const IMPORT_RE = /^[ \t]*import\s+(?:(\w+)\s*,\s*)?(?:(\w+)\s+)?(?:\{([^}]*)\})?\s*from\s*["']([^"']+)["'];?[ \t]*$/gm;
@@ -47,14 +48,15 @@ const IMPORT_RE = /^[ \t]*import\s+(?:(\w+)\s*,\s*)?(?:(\w+)\s+)?(?:\{([^}]*)\})
 const SIDE_EFFECT_RE = /^[ \t]*import\s*["']([^"']+)["'];?[ \t]*$/gm;
 
 // Icon usage patterns scanned across all module sources:
-// 只匹配 <Icon ...> 标签自身的 name 属性 — antd Form.Item/Input 等组件的 name="field"
-// 是表单字段名,不能当图标名扫描。
+// 1. <Icon src="...icons/xxx.svg" /> — 静态 src 路径，提取文件名作为图标名
+// 2. icon: "grid" / icon = "x" — 数据字段（AI 会用模板字符串动态引用）
 const ICON_SCAN_PATTERNS = [
-  /<Icon\b[^>]*?\bname=["']([a-z0-9-]+)["']/gs,   // <Icon name="chevron-down" (属性任意顺序)
+  /<Icon\b[^>]*?\bsrc=["'][^"']*\/icons\/([a-z0-9-]+)\.svg["']/gs,  // <Icon src="./public/uploads/icons/xxx.svg"
   /\bicon[a-z]*\s*[:=]\s*["']([a-z0-9-]+)["']/g,  // icon: "grid" data fields / icon="x" attrs
 ];
-// Dynamic name expressions — extract every string literal inside: <Icon name={a ? "x" : "y"}>
-const NAME_EXPR_RE = /<Icon\b[^>]*?\bname=\{([^}]*)\}/gs;
+// Dynamic src expressions — extract every string literal inside: <Icon src={`./public/uploads/icons/${item.icon}.svg`}>
+// 以及 <Icon src={cond ? "...icons/a.svg" : "...icons/b.svg"}>
+const NAME_EXPR_RE = /<Icon\b[^>]*?\bsrc=\{([^}]*)\}/gs;
 const STRING_LIT_RE = /["']([a-z0-9-]+)["']/g;
 
 function splitNames(named) {
@@ -131,7 +133,7 @@ async function loadModule(filePath) {
       return "";
     }
     if (source === "@ant-design/icons") {
-      throw new Error(`${label}: 本 skill 不使用 @ant-design/icons — 页面图标一律使用 <Icon name="lucide-name" />(import { Icon } from "./public/shared/icon.jsx")`);
+      throw new Error(`${label}: 本 skill 不使用 @ant-design/icons — 页面图标一律使用 <Icon src="./public/uploads/icons/xxx.svg" />(import { Icon } from "./public/shared/icon.jsx")`);
     }
     deps.push(resolve(dirname(filePath), source));
     if (def) defImports.push({ local: def, dep: resolve(dirname(filePath), source) });
@@ -512,28 +514,36 @@ if (iconColorWarnings.length) {
   console.log(iconColorWarnings.join("\n"));
 }
 
-// --- Lucide icon extraction & validation ---
+// --- Lucide icon validation & SVG file generation ---
+// 为每个用到的 Lucide 图标名生成实体 SVG 文件到 {dir}/public/uploads/icons/
 const lucideRaw = JSON.parse(await readFile(LUCIDE_JSON, "utf8"));
-const iconTableEntries = [];
 const nonLucideNames = [];
+const generatedIcons = [];
+const iconsDir = resolve(ROOT, "public", "uploads", "icons");
+mkdirSync(iconsDir, { recursive: true });
 for (const [kebab, usages] of [...iconRefs.entries()].sort()) {
   const nodes = lucideRaw[kebab];
   if (!nodes) {
     nonLucideNames.push(`  ${kebab}  <- used in ${[...usages].join(", ")}`);
     continue;
   }
-  iconTableEntries.push(`${JSON.stringify(kebab)}: ${JSON.stringify(nodes)}`);
+  // 生成 SVG 文件（stroke=currentColor，颜色由 CSS mask 的 background-color 提供）
+  const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${nodes
+    .map(([tag, attrs]) => {
+      const attrStr = Object.entries(attrs || {})
+        .map(([k, v]) => `${k}="${v}"`)
+        .join(" ");
+      return `<${tag}${attrStr ? " " + attrStr : ""}/>`;
+    })
+    .join("")}</svg>`;
+  writeFileSync(join(iconsDir, `${kebab}.svg`), svgContent, "utf8");
+  generatedIcons.push(kebab);
 }
 if (nonLucideNames.length) {
   console.log("WARN  Icon names not found in Lucide:");
   console.log(nonLucideNames.join("\n"));
   console.log("Keep them only if the user explicitly requested these names; otherwise pick valid names from https://lucide.dev/icons");
 }
-const lucidePrelude = iconTableEntries.length
-  ? `  const LUCIDE = {\n    ${iconTableEntries.join(",\n    ")},\n  };`
-  : "  const LUCIDE = {};";
-const iconsMod = modules.find((m) => m.label === ICONS_MODULE);
-if (iconsMod) iconsMod.prelude = lucidePrelude;
 
 // --- CSS collection: token vars (base/light/dark) + component css ---
 function rewriteCssUrls(css) {
@@ -653,5 +663,5 @@ await writeFile(OUT, html, "utf8");
 console.log(`OK  ${OUT}`);
 console.log(`    modules (${modules.length}): ${modules.map((m) => m.label).join(", ")}`);
 console.log(`    css     (${cssFiles.length + STYLE_FILES.length}): style/(base,light,theme,dark,ant) + ${cssFiles.map((c) => c.slice(ROOT.length + 1).replace(/\\/g, "/")).join(", ")}`);
-console.log(`    icons   (${iconTableEntries.length}): ${[...iconRefs.keys()].sort().join(", ") || "none"}`);
+console.log(`    icons   (${generatedIcons.length}): ${generatedIcons.join(", ") || "none"} → public/uploads/icons/`);
 console.log(`    entry   : __export.${entryDefault}`);

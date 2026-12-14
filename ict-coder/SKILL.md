@@ -64,7 +64,7 @@ node scripts/init.mjs --artifact-folder "{artifact-folder}" --dir-name "{dir-nam
 
 Read and follow `references/component/{Name}.md` before using any antd component — the spec overrides general API knowledge.
 
-Beyond antd, the skill ships built-in components: `<Icon>` (Lucide icons), `<Chart>` (HUICharts wrapper), `<IpInput>` (IP / IPv6 / MAC segmented input) — read their corresponding `references/component/{Name}.md` before use.
+Beyond antd, the skill ships built-in components: `<Icon>` (local SVG icons, default), `<IconPlus>` (icon+ online icons, user-requested only), `<Chart>` (HUICharts wrapper), `<IpInput>` (IP / IPv6 / MAC segmented input) — read their corresponding `references/component/{Name}.md` before use.
 
 Forms are the exception: antd `Form`/`Form.Item` is banned. Before writing any form (a `<form>` element or any multi-field input area), read `references/component/Form.md` for the H5 skeleton, label/asterisk/error-text rules, and the validation pattern.
 
@@ -78,7 +78,8 @@ import { useState, useEffect } from "react";          // → React globals
 import { Menu, Button, Table, ConfigProvider } from "antd"; // → antd globals (layout components banned, see below)
 import { IntlProvider, FormattedMessage, useIntl } from "react-intl"; // → ReactIntl global (optional, multilingual pages)
 import zhCN from "./public/shared/antd-zh.js";        // antd zh-CN locale (dayjs zh-cn + antd zhCN)
-import { Icon } from "./public/shared/icon.jsx";      // Lucide icon component
+import { Icon } from "./public/shared/icon.jsx";      // Local SVG icon component (default)
+import { IconPlus } from "./public/shared/icon-plus.jsx"; // icon+ online icons (user-requested only)
 import Chart from "./public/shared/chart.jsx";         // HUICharts React wrapper
 import IpInput from "./public/shared/ip-input.jsx";    // IP / IPv6 / MAC segmented input
 import { AppProvider, useApp } from "./src/context.jsx"; // relative imports for own modules
@@ -91,7 +92,7 @@ NOT supported:
 - aliased imports (`{ a as b }`)
 - npm packages beyond react/react-dom/antd/dayjs/react-intl
 - importing public files (`.svg` / `.png` / `.jpg` / etc.) — use runtime path strings (e.g. `<img src="./public/uploads/x.png" />`) instead
-- `import ... from "@ant-design/icons"` is **banned**; page icons are Lucide-only via `<Icon name="..." />`
+- `import ... from "@ant-design/icons"` is **banned**; page icons are local SVG via `<Icon src="..." />`
 - `export default` must be a named function declaration (`export default function App()`)
 - Page entry file must be `app.jsx`
 - Relative imports must include file extensions (`./src/views/device-table/index.jsx`, no omitting `.jsx`/`.js`/`.css`)
@@ -99,7 +100,7 @@ NOT supported:
 
 ### Icon usage
 
-Read **[references/component/Icon.md](references/component/Icon.md)** — Lucide names only (`<Icon name="search" size={14} />`), **never hand-write SVG paths**, **never use @ant-design/icons**. Build validates and injects icons on demand.
+Read **[references/component/Icon.md](references/component/Icon.md)** — use `<Icon src="./public/uploads/icons/{name}.svg" />`: the file name must be a **Lucide icon name** (e.g. `chevron-down`) — the SVG files don't exist yet when you write code; build.mjs generates them from the Lucide library into `public/uploads/icons/` at build time. Non-Lucide names won't be generated (icon renders blank). Use `<IconPlus>` only when the user explicitly requests icon+ / 华为图标库 / 内网图标. **Never use @ant-design/icons**.
 
 ### Charts
 
@@ -155,7 +156,7 @@ When multilingual is required, use react-intl (bundled offline, `import ... from
 node scripts/build.mjs --dir "{SCAFFOLD_DIR}"
 ```
 
-- `build.mjs` bundles all page source modules into one self-running `index.page.html` (local UMD libraries + Design Token CSS + antd skin + Lucide icons).
+- `build.mjs` bundles all page source modules into one self-running `index.page.html` (local UMD libraries + Design Token CSS + antd skin + Lucide SVG icon files).
 - **WARN**: unknown icon names, hardcoded hex — safe to ignore.
 - **FAIL**: read the error, fix the source — for genuinely needed features, use native HTML + CSS; re-run `build.mjs`.
 
@@ -198,7 +199,7 @@ When modifying an existing page, **do NOT regenerate from scratch or edit `index
 
 - No `import * as`, no aliased imports (`{ a as b }`) — see Import contract
 - No npm packages beyond react/react-dom/antd/dayjs/react-intl — see Import contract
-- No `@ant-design/icons` — use Lucide Icon — see Import contract
+- No `@ant-design/icons` — use `<Icon>` — see Icon usage
 - Banned antd components: `Layout` `Grid(Row/Col)` `Flex` `Space` `Card` `Skeleton` `Masonry` `Popconfirm` `Watermark` `Typography` `List` `Listy` `QRCode` `Tour` `Statistic` `FloatButton` `Mentions` `Descriptions` `Affix` `Avatar` `Transfer` `Result` `Upload` `Alert` `AutoComplete` `Splitter` `Image` `Calendar` `Form(Form.Item)` `Progress` `ColorPicker` `Anchor` `Collapse` — use H5 or existing components when needed — see Import contract
 - `export default` must be a named function declaration; page entry must be `app.jsx` — see Import contract
 - Relative imports must include file extensions (`.jsx`/`.js`/`.css`) — see Import contract
@@ -225,5 +226,5 @@ When modifying an existing page, **do NOT regenerate from scratch or edit `index
 
 - **[references/design_system.md](references/design_system.md)** — Design tokens (with usage notes), elevation, layout, brand quality
 - **[references/component/](references/component/)** — Component design specs (usage rules, Don'ts). Read on demand; API follows Ant Design 5
-- **[references/component/Icon.md](references/component/Icon.md)** — Lucide icon usage (props, naming rules, antd integration)
+- **[references/component/Icon.md](references/component/Icon.md)** — Icon (local SVG) + IconPlus (icon+ online) usage, props, antd integration
 - **[references/component/Chart.md](references/component/Chart.md)** — Chart component (chart types, props, sizing patterns, per-type option rules)

@@ -75,7 +75,6 @@ const REQUIRED = [
   "library/hui-charts.umd.js",
   "library/babel.min.js",
   "library/react-intl.umd.js",
-  "library/lucide-icon-nodes.json",
   "style/base.css",
   "style/light.css",
   "style/theme.css",
