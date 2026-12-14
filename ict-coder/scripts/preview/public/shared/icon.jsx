@@ -25,6 +25,10 @@ export function Icon({ src, size = "1rem", className = "", style, onClick, title
 
   // SVG → CSS mask（颜色从父元素 currentColor 继承，支持暗色切换）
   if (isSvg) {
+    // 从 src 路径提取图标名（如 "./public/uploads/icons/chevron-down.svg" → "chevron-down"）
+    const iconNameMatch = src.match(/\/icons\/([a-z0-9-]+)\.svg/i);
+    const iconName = iconNameMatch ? iconNameMatch[1] : null;
+    const dataUri = (typeof ICON_DATA !== "undefined" && ICON_DATA[iconName]) || src;
     return React.createElement("span", {
       id,
       className,
@@ -37,11 +41,11 @@ export function Icon({ src, size = "1rem", className = "", style, onClick, title
         width: resolvedSize,
         height: resolvedSize,
         backgroundColor: "currentColor",
-        maskImage: `url(${src})`,
+        maskImage: `url(${dataUri})`,
         maskSize: "contain",
         maskRepeat: "no-repeat",
         maskPosition: "center",
-        WebkitMaskImage: `url(${src})`,
+        WebkitMaskImage: `url(${dataUri})`,
         WebkitMaskSize: "contain",
         WebkitMaskRepeat: "no-repeat",
         WebkitMaskPosition: "center",

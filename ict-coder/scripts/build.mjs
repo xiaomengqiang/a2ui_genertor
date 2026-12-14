@@ -516,9 +516,11 @@ if (iconColorWarnings.length) {
 
 // --- Lucide icon validation & SVG file generation ---
 // 为每个用到的 Lucide 图标名生成实体 SVG 文件到 {dir}/public/uploads/icons/
+// 同时构建 data URI 映射表（注入 icon.jsx，解决 file:// 下 CSS mask-image 被 CORS 阻止的问题）
 const lucideRaw = JSON.parse(await readFile(LUCIDE_JSON, "utf8"));
 const nonLucideNames = [];
 const generatedIcons = [];
+const iconDataEntries = []; // "name" → "data:image/svg+xml;base64,..." (for CSS mask)
 const iconsDir = resolve(ROOT, "public", "uploads", "icons");
 mkdirSync(iconsDir, { recursive: true });
 for (const [kebab, usages] of [...iconRefs.entries()].sort()) {
@@ -538,12 +540,21 @@ for (const [kebab, usages] of [...iconRefs.entries()].sort()) {
     .join("")}</svg>`;
   writeFileSync(join(iconsDir, `${kebab}.svg`), svgContent, "utf8");
   generatedIcons.push(kebab);
+  // 构建 data URI（base64 编码，嵌入 CSS mask 的 url() 中，绕过 file:// CORS 限制）
+  const dataUri = `data:image/svg+xml;base64,${Buffer.from(svgContent).toString("base64")}`;
+  iconDataEntries.push(`${JSON.stringify(kebab)}: ${JSON.stringify(dataUri)}`);
 }
 if (nonLucideNames.length) {
   console.log("WARN  Icon names not found in Lucide:");
   console.log(nonLucideNames.join("\n"));
   console.log("Keep them only if the user explicitly requested these names; otherwise pick valid names from https://lucide.dev/icons");
 }
+// 注入 data URI 映射表到 icon.jsx 的 prelude
+const iconDataPrelude = iconDataEntries.length
+  ? `  var ICON_DATA = {\n    ${iconDataEntries.join(",\n    ")},\n  };`
+  : "  var ICON_DATA = {};";
+const iconMod = modules.find((m) => m.label === "public/shared/icon.jsx");
+if (iconMod) iconMod.prelude = iconDataPrelude;
 
 // --- CSS collection: token vars (base/light/dark) + component css ---
 function rewriteCssUrls(css) {
