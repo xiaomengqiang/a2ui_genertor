@@ -13,7 +13,7 @@
  *      （RadioGroup 必须默认导入：import RadioGroup from '@nce/eview-react/RadioGroup'，
  *       @nce/eview-react/Radio 只导出 Radio 本身，不导出 RadioGroup——默认导入运行时 undefined）
  *   5. SHELL_WRONG_PATH 包壳组件从 @nce/eview-react/<X> 导入（须从 @/shared/<X> 导入）
- *   6. NONSHELL_FROM_SHARED 非包壳组件误从 @/shared/<X> 导入（@/shared/<X> 仅包壳 + Icon shim 合法；
+ *   6. NONSHELL_FROM_SHARED 非包壳组件误从 @/shared/<X> 导入（@/shared/<X> 仅包壳 + Icon（CSS-mask SVG 组件）合法；
  *      典型 SelectCard 被 AI 当 Select 系包壳泛化成 @/shared/SelectCard，@/shared/SelectCard 不存在）
  *   7. TOGGLE_DISABLE_PROP  `<Toggle>` 上用了 disable（应为 disabled）—— Toggle 用 disabled 正确拼写，
  *      disable 只属于 SelectCard/FileUpload
@@ -39,9 +39,10 @@ const SHELL_COMPONENTS = [
   'IPInput', 'TimePicker', 'Crumbs', 'Accordion', 'Timeline', 'Table', 'DragInput',
 ];
 
-// @/shared/<X> 合法导入清单 = 包壳组件 + Icon shim（方案A 运行时 fetch shim，scaffold 预置，
-// 非「包壳组件」但确为 @/shared/ 真实路径）。其余 @/shared/<X> 导入即误用（典型：SelectCard
-// 被 AI 当 Select 系包壳泛化成 @/shared/SelectCard，但 @/shared/SelectCard 不存在，运行时 404）。
+// @/shared/<X> 合法导入清单 = 包壳组件 + Icon（CSS-mask SVG 组件，scaffold 预置 src/shared/Icon，
+// 原 <Icon src="./public/uploads/icons/{name}.svg"> 搬入件，非「包壳组件」但确为 @/shared/ 真实路径）。
+// 其余 @/shared/<X> 导入即误用（典型：SelectCard 被 AI 当 Select 系包壳泛化成 @/shared/SelectCard，
+// 但 @/shared/SelectCard 不存在，运行时 404）。
 const SHARED_ALLOWED = new Set([...SHELL_COMPONENTS, 'Icon']);
 
 // 扫描整个工程根（含根目录配置文件 + src/ 子树）。跳过 node_modules / .开头目录 /
@@ -145,7 +146,7 @@ function main() {
           });
         }
       }
-      // 8. 非包壳组件从 @/shared/<X> 导入（正向盲区）：@/shared/<X> 仅包壳组件 + Icon shim 合法，
+      // 8. 非包壳组件从 @/shared/<X> 导入（正向盲区）：@/shared/<X> 仅包壳组件 + Icon（CSS-mask SVG）合法，
       //    其余（如 SelectCard）从 @/shared/ 导入即误用——@/shared/<X> 不存在，运行时 404。
       //    典型回归：AI 把 Select 系命名的 SelectCard 当包壳泛化成 @/shared/SelectCard
       //    （Select 系包壳仅 Select/MultipleSelect/InputSelect 三者，SelectCard 虽以 Select 开头但非包壳）。
@@ -153,7 +154,7 @@ function main() {
       if (sharedMatch && !SHARED_ALLOWED.has(sharedMatch[1])) {
         violations.push({
           file: rel, line: ln, code: 'NONSHELL_FROM_SHARED',
-          detail: `@/shared/${sharedMatch[1]} 非法（非包壳组件 + 非 Icon shim）——${sharedMatch[1]} 应从 @nce/eview-react/${sharedMatch[1]} 导入，@/shared/${sharedMatch[1]} 不存在（运行时 404）`,
+          detail: `@/shared/${sharedMatch[1]} 非法（非包壳组件 + 非 Icon CSS-mask SVG 组件）——${sharedMatch[1]} 应从 @nce/eview-react/${sharedMatch[1]} 导入，@/shared/${sharedMatch[1]} 不存在（运行时 404）`,
         });
       }
     }
@@ -215,7 +216,7 @@ function main() {
     ICONS_RESIDUAL: '残留 @ant-design/icons（应由 match-icons.cjs 转 @hui/icon-plus）',
     RADIOGROUP_WRONG_IMPORT: 'RadioGroup 错误地从 Radio 包具名导入',
     SHELL_WRONG_PATH: '包壳组件未从 @/shared 导入',
-    NONSHELL_FROM_SHARED: '非包壳组件误从 @/shared 导入（如 @/shared/SelectCard）',
+    NONSHELL_FROM_SHARED: '非包壳组件误从 @/shared 导入（如 @/shared/SelectCard；Icon 为 CSS-mask SVG 合法件）',
     TOGGLE_DISABLE_PROP: 'Toggle 用 disable（应为 disabled）',
     TAB_DATA_PROP: 'Tab 挂 data（应 TabItem children 驱动）',
   };

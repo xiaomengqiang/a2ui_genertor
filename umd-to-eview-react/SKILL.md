@@ -15,16 +15,16 @@ description: >-
 
 | 步骤 | 做什么 | 产出 | 执行方式 |
 |------|--------|------|---------|
-| **1. 搭骨架** | 跑 `init-scaffold.cjs` 拷贝 eview-react Vite 空壳（package.json/vite.config.js/index.html/main.jsx/styles/字体/icon shim/18 个 `src/shared/` 包壳组件——**单一形态**，`@nce/eview-react` 依赖 + `aui3_1` body 类 + IntlProvider + HarmonyOS 字体） | 可运行的 eview-react Vite 空壳工程 | 主 agent 跑脚本 |
-| **2. 提取 UMD 内容** | 跑 `extract-umd.cjs`：拷贝 `public/style/` 4 层 CSS（`base.css` append + 路径改写；`light/theme/dark` write 覆盖；`ant.css` 跳过）；检查 `src/` 文件清单（无 `src/` 时 `--scripts` 提取 script 块）；扫描 antd 组件导入（组件→文件映射 + 图标列表；含 `<Checkbox.Group>`/`<Radio.Group>` JSX 成员访问用法独立 key，供步骤 5 完整 pattern 匹配）；扫描 `<Icon name>` 调用点（字面量/动态/无 name）+ 交互 props 快照；扫描 `<IpInput>` 调用点 + 手写共享件；扫描 `<Chart>` 调用点 + 内置共享件；拷贝 `public/uploads/` 图片资源到 `public/uploads/`；扫描 i18n 用法判定 scenario A/B/C + 业务包/antd-locale 文件路径；生成 `.umd-conversion.json` 状态文件（`sourceCssTokens`/`sourceCssColors`/`inputPropCallSites` 快照一并写入） | 四层 CSS + antd 清单 + icon/ipinput/chart 调用点 + uploads 资源 + i18n scenario + 状态文件 | 主 agent 跑脚本 |
+| **1. 搭骨架** | 跑 `init-scaffold.cjs` 拷贝 eview-react Vite 空壳（package.json/vite.config.js/index.html/main.jsx/styles/字体/Icon（CSS-mask SVG 组件）/18 个 `src/shared/` 包壳组件——**单一形态**，`@nce/eview-react` 依赖 + `aui3_1` body 类 + IntlProvider + HarmonyOS 字体） | 可运行的 eview-react Vite 空壳工程 | 主 agent 跑脚本 |
+| **2. 提取 UMD 内容** | 跑 `extract-umd.cjs`：拷贝 `public/style/` 4 层 CSS（`base.css` append + 路径改写；`light/theme/dark` write 覆盖；`ant.css` 跳过）；检查 `src/` 文件清单（无 `src/` 时 `--scripts` 提取 script 块）；扫描 antd 组件导入（组件→文件映射 + 图标列表；含 `<Checkbox.Group>`/`<Radio.Group>` JSX 成员访问用法独立 key，供步骤 5 完整 pattern 匹配）；扫描 `<IconPlus name>` 调用点（字面量/动态/无 name）+ 交互 props 快照；扫描 `<IpInput>` 调用点 + 手写共享件；扫描 `<Chart>` 调用点 + 内置共享件；拷贝 `public/uploads/` 图片资源（含 `icons/*.svg`）到 `public/uploads/`；扫描 i18n 用法判定 scenario A/B/C + 业务包/antd-locale 文件路径；生成 `.umd-conversion.json` 状态文件（`sourceCssTokens`/`sourceCssColors`/`inputPropCallSites` 快照一并写入） | 四层 CSS + antd 清单 + icon-plus 调用点 + uploads 资源（含 SVG） + i18n scenario + 状态文件 | 主 agent 跑脚本 |
 | **3. 搬代码 + 修路径 + 暗色转换 + i18n 接线** | 把源项目 `src/` 独立文件搬进 `src/`；修正 `./src/...` → `./...` 相对导入；`app.jsx` 搬入时删除 antd `ConfigProvider` + `theme.darkAlgorithm`，换成 eview **双轨** 类名切换 useEffect（html `.dark` + body `aui3_1_dark`）；按 `i18nScenario` 做 i18n 静态接线（删 antd locale 文件；scenario B 合并业务包到 `main.jsx`；scenario C 留步骤 6b） | 代码就位，import 正确，暗色已转，i18n A/B 接线完成 | 派发 general 子 agent |
 | **4. import 验证** | 跑 `check-relative-imports.cjs` 静态检查；结果写入 `.conversion-result.json`，FAIL 循环修复（≤5 轮）；通过后更新 `.umd-conversion.json` 的 `verification` 字段 | `verification.relativeImports=PASS` | 子 agent（步骤 3 续做） |
 | **5. 生成迁移计划** | 跑 `build-migration-plan.cjs`：读 `.umd-conversion.json` 的 `antdComponents` + 本 skill `references/component-mapping.md`，按完整 pattern 精确匹配（先 `Checkbox.Group` 再回退 `Checkbox`）自动给每组件分类（A/B）+ eview-react 替换名 + importPath（含 @/shared/ 包壳检测 + `SHELL_COMPONENTS` 硬编码兜底）+ shellComponent 标志 + 完整 keyDiffs（映射表原文）+ ref 指引 + 涉及文件，写入 `migrationPlan` 字段；同时写入 `globalRef`（静态拼写异常 + 回调签名速查表）；`ipInputCallSites`/`chartCallSites` 非空时自动注入 IPInput/Chart 迁移行（含 `sharedFilesToRemove` 与 `a2ui: true`/`theme` 补全提醒）。**始终执行**——不依赖步骤 4 PASS，`antdComponents` 在步骤 2 已就绪 | migrationPlan + globalRef 就绪 | 主 agent 跑脚本 |
-| **6a. 图标转换** | 主 agent 提取精简计划文件后派发（无图标站点时跳过不派发）；子 agent 做 B/C 分流探测（octo 可达性）、`match-icons.cjs` 两段式（B：`--plan` → 在线 `getIconInfo` → `--apply-decisions`）或 `--apply`（C：离线 catalog auto-转闭合形态）、residual 逐条 LLM 判定、真 OPEN 保 `@/shared/Icon` shim；收尾跑 `check-icon-shim.cjs --strict` + `check-jsx-extension.cjs --fix` 自净 | 图标全部转换（方案 A/B/C 落定）+ `.icon-shim-justified.json` | 派发 general 子 agent |
+| **6a. 图标转换** | 主 agent 提取精简计划文件后派发（无图标站点时跳过不派发）；子 agent 跑 `match-icons.cjs --apply`（auto-转闭合形态：字面量/常量/扁平三元/链式三元/数组/对象地图/wrapper——名经 `normalizeIconPlusName` 公式直算源 `ic_...` 名为真实 `IconPlusIc*` 导出名）、residual 逐条 LLM 判定（untraced 跨边界追源转静态 import / 真 OPEN 手选真名或占位）、收尾跑 `check-icon-plus.cjs` + `check-jsx-extension.cjs --fix` 自净 | 图标全部转静态 import（残留 `<IconPlus name>` 为 0） | 派发 general 子 agent |
 | **6b. 逐组件替换** | 派发（6a 完成后）；子 agent 按 `migrationPlan` 逐组件替换（A 类改 props/导入，B 类手写，Select 多形态分流）；Chart 迁移到 `@nce/eview-react/Chart`（option 必含 `a2ui: true` + `theme`）；scenario C 的 i18n 决策（keep i18next vs 迁 react-intl）由子 agent 按 i18n-migration.md §3 规则自决 | 组件代码全部替换，antd 残留 import 为 0 | 派发 general 子 agent |
-| **7. 终验证（机器兜底门禁）** | 必跑 22 个 check 脚本，另加 1 个方案 C 专属条件跑（`check-icon-names`，方案 B 不跑）——**纯静态检查，不跑 npm install**；结果写入 `.migration-result.json`，FAIL 循环修复（≤5 轮，按失败项归因续接 6a/6b 子 agent） | PASS + advisory 逐条回应 | 主 agent（跑脚本判定） |
+| **7. 终验证（机器兜底门禁）** | 必跑 22 个 check 脚本——**纯静态检查，不跑 npm install**；结果写入 `.migration-result.json`，FAIL 循环修复（≤5 轮，按失败项归因续接 6a/6b 子 agent） | PASS + advisory 逐条回应 | 主 agent（跑脚本判定） |
 
-> 步骤 5-7 的详细展开（含组件模式转换详解、图标 B/C 方案执行 recipe、验证脚本判定细则）见 [references/migration-workflow.md](references/migration-workflow.md)——该文档内部沿用合并前的阶段编号（「步骤 0 评估」→步骤 5 产出、「步骤 1 i18n」→步骤 3/6b/7、「步骤 2 替换」→步骤 6a（图标，§3.0）+ 步骤 6b（组件，§3.1-§3.5）、「步骤 3 验证」→步骤 7），文首有编号对照表。
+> 步骤 5-7 的详细展开（含组件模式转换详解、图标转换 recipe、验证脚本判定细则）见 [references/migration-workflow.md](references/migration-workflow.md)——该文档内部沿用合并前的阶段编号（「步骤 0 评估」→步骤 5 产出、「步骤 1 i18n」→步骤 3/6b/7、「步骤 2 替换」→步骤 6a（图标，§3.0）+ 步骤 6b（组件，§3.1-§3.5）、「步骤 3 验证」→步骤 7），文首有编号对照表。
 > 派发子 agent（步骤 3/4、步骤 6a/6b）时，把任务描述模板原文复制进 dispatch prompt，并在末尾附加通用约束：
 > - 子 agent 不能再派子 agent
 > - 读写文件一律用 read/write/edit 工具，禁用 PowerShell 读写文件（Windows GBK 编码会把中文变乱码）
@@ -38,8 +38,8 @@ description: >-
 - **index.html**：body 常驻 `aui3_1` 类（eview 组件库亮色基线）
 - **main.jsx**：`IntlProvider`（`locale='zh'` + `componentsLocales`，直接包 `<App/>`）+ 六处 CSS import（`aui3_1` / `aui3_1_dark` / `base` / `light` / `theme` / `dark`）——**不要删**
 - **src/app.jsx**：暗色双轨 useEffect 空壳（步骤 3 被源项目业务树替换，useEffect 迁移到新 AppShell）
-- **vite.config.js**：`@`→`./src` 别名 + icon-plus proxy/transform
-- **src/shared/**（18 个包壳/手写件）：Select/TextField/InputSelect/MultipleSelect/SearchInput/TextArea/DatePicker/Spinner/TreeSelector/TimePicker/Tag/Crumbs/IPInput/Accordion/Table/DragInput（多数透明转发 `@nce/eview-react/<X>`；`TextField` 包壳扩展了 `prefix` prop；**`Tag` 非透明转发——是完整 antd 色板适配层，`color`/`closable`/`onClose` 保留 antd 写法由包壳内部映射 token，见映射表 Tag 行**）+ Cascader/Timeline（纯手写 antd 兼容件，API 基本同 antd）+ Icon（源项目 icon.jsx shim 落位桶）
+- **vite.config.js**：`@`→`./src` 别名 + react 插件
+- **src/shared/**（18 个包壳/手写件）：Select/TextField/InputSelect/MultipleSelect/SearchInput/TextArea/DatePicker/Spinner/TreeSelector/TimePicker/Tag/Crumbs/IPInput/Accordion/Table/DragInput（多数透明转发 `@nce/eview-react/<X>`；`TextField` 包壳扩展了 `prefix` prop；**`Tag` 非透明转发——是完整 antd 色板适配层，`color`/`closable`/`onClose` 保留 antd 写法由包壳内部映射 token，见映射表 Tag 行**）+ Cascader/Timeline（纯手写 antd 兼容件，API 基本同 antd）+ Icon（CSS-mask SVG 组件，`<span>` + `backgroundColor: currentColor` + `maskImage: url(src)`，暗色自动跟随；源 `<Icon src="./public/uploads/icons/x.svg">` 搬入件落位桶）
 - **src/styles/**：四层 CSS 占位（base.css 预制 ev_ 专用样式，步骤 2 覆盖/追加）
 - **public/font/**：HarmonyOS Sans SC 四字重
 
@@ -67,7 +67,7 @@ node <skill目录>/scripts/extract-umd.cjs <源UMD文件路径> <目标工程根
   "projectName": "xxx",
   "antdComponents": { "Button": ["src/views/AppShell.jsx"], "Select": ["src/views/DeviceForm.jsx"], "Checkbox.Group": ["src/views/RoleForm.jsx"], "Radio.Group": ["src/views/Filter.jsx"] },
   "antdIcons": ["SearchOutlined", "SunOutlined"],
-  "iconCallSites": [{ "file": "src/views/AppShell.jsx", "line": 42, "name": "search", "type": "literal" }, { "file": "src/views/AppShell.jsx", "line": 57, "name": "sun", "type": "literal", "interactiveProps": [{ "name": "onClick", "value": "toggleDark", "hasValue": true }] }],
+  "iconPlusCallSites": [{ "file": "src/views/AppShell.jsx", "line": 42, "name": "ic_public_search", "type": "literal" }, { "file": "src/views/AppShell.jsx", "line": 57, "name": "ic_public_sun", "type": "literal", "interactiveProps": [{ "name": "onClick", "value": "toggleDark", "hasValue": true }] }],
   "inputPropCallSites": [{ "file": "src/views/DeviceForm.jsx", "line": 15, "component": "Input", "family": "TextField", "hasStyle": false, "styleSource": null, "hasClassName": true, "classNameValue": "device-select" }],
   "ipInputCallSites": { "sharedFiles": ["public/shared/ip-input.jsx"], "imports": [], "callSites": [{ "file": "src/views/DeviceForm.jsx", "line": 15, "component": "IpInput", "props": "type=\"ipv4\"" }] },
   "chartCallSites": { "sharedFiles": ["public/shared/chart.jsx"], "imports": [{ "file": "src/views/Dashboard.jsx", "importName": "Chart", "source": "./public/shared/chart.jsx" }], "callSites": [{ "file": "src/views/Dashboard.jsx", "line": 30, "name": "BarChart", "type": "literal" }] },
@@ -84,9 +84,9 @@ node <skill目录>/scripts/extract-umd.cjs <源UMD文件路径> <目标工程根
 }
 ```
 
-形态要点：`inputPropCallSites` 是**扁平数组**（元素含 file/line/component/family/hasStyle/styleSource/hasClassName/classNameValue）；`styles.files` 是 **`{from,to}` 对象数组**；`sourceCssColors` 的 key 是**去掉 `src/` 前缀**的文件路径（如 `views/AppShell.css`，与 `check-css.cjs` 的 normFile 归一一致）；`iconCallSites` 仅带交互 props 的站点有 `interactiveProps` 字段；初始文件**无** `globalRef`/`migrationPlan` 键（步骤 5 `build-migration-plan.cjs` 首次写入）。`notes` 含脚本扫描盲区提示（命名空间导入/require 解构/文件名改名），主 agent 须逐条人工复核。
+形态要点：`inputPropCallSites` 是**扁平数组**（元素含 file/line/component/family/hasStyle/styleSource/hasClassName/classNameValue）；`styles.files` 是 **`{from,to}` 对象数组**；`sourceCssColors` 的 key 是**去掉 `src/` 前缀**的文件路径（如 `views/AppShell.css`，与 `check-css.cjs` 的 normFile 归一一致）；`iconPlusCallSites` 仅带交互 props 的站点有 `interactiveProps` 字段；初始文件**无** `globalRef`/`migrationPlan` 键（步骤 5 `build-migration-plan.cjs` 首次写入）。`notes` 含脚本扫描盲区提示（命名空间导入/require 解构/文件名改名），主 agent 须逐条人工复核。
 
-字段消费时机：`antdComponents`/`ipInputCallSites`/`chartCallSites` → 步骤 5 脚本输入；`migrationPlan`/`globalRef` → 步骤 5 写入、步骤 6b 子 agent 消费；`iconCallSites` → 步骤 6a 图标步骤预定位；`i18nScenario` → 步骤 3 接线 + 步骤 6b scenario C 决策；`sourceCssTokens`/`sourceCssColors`/`inputPropCallSites` → 步骤 7 的 check-token-drift / check-css / check-props-preserved 对照快照；`verification` → 步骤 4 更新为 `{ "relativeImports": "PASS" }`。
+字段消费时机：`antdComponents`/`ipInputCallSites`/`chartCallSites` → 步骤 5 脚本输入；`migrationPlan`/`globalRef` → 步骤 5 写入、步骤 6b 子 agent 消费；`iconPlusCallSites` → 步骤 6a 图标步骤预定位；`i18nScenario` → 步骤 3 接线 + 步骤 6b scenario C 决策；`sourceCssTokens`/`sourceCssColors`/`inputPropCallSites` → 步骤 7 的 check-token-drift / check-css / check-props-preserved 对照快照；`verification` → 步骤 4 更新为 `{ "relativeImports": "PASS" }`。
 
 ## 步骤 3：搬代码 + 修路径（派发 general 子 agent）
 
@@ -104,7 +104,7 @@ node <skill目录>/scripts/extract-umd.cjs <源UMD文件路径> <目标工程根
 1. 把源项目 src/ 下的独立文件（或 _extracted/ 下的提取文件）搬入 <目标工程根>/src/
    - 保持目录结构（src/views/、src/components/ 等）
    - **保留 src/context.jsx**（ict-coder 产物的 Layer 1 全局状态，含 `AppProvider` + `useApp` hook + isDark/dark toggle）：整文件搬入 <目标工程根>/src/context.jsx，**不改 AppProvider/useApp 的导出契约**——业务组件与步骤 6b 的 Chart theme 派生都依赖 `useApp().isDark`。若 context.jsx 里有 antd ConfigProvider 嵌套则删掉（Provider 体系已由 scaffold main.jsx 预设：IntlProvider + eview 双 CSS import，业务代码不再另设 Provider）；AppProvider 内部的 isDark state + toggleDark 保留
-   - 搬入源项目 icon.jsx 内容到 src/shared/Icon/Icon.jsx（`export function Icon`→`export default function Icon`，scaffold 的 index.jsx 桶 `export { default } from './Icon.jsx'` 已就位）；业务代码 `import { Icon } from ".../public/shared/icon.jsx"` → `import Icon from "@/shared/Icon"`（默认导入，`@` 别名已由 vite.config.js 预配）。**不剥离 Lucide 兜底**（图标转 icon+ 是步骤 6a 的工作）
+   - 搬入源项目 icon.jsx 内容到 src/shared/Icon/Icon.jsx（`export function Icon`→`export default function Icon`，scaffold 的 index.jsx 桶 `export { default } from './Icon.jsx'` 已就位）；业务代码 `import { Icon } from ".../public/shared/icon.jsx"` → `import Icon from "@/shared/Icon"`（默认导入，`@` 别名已由 vite.config.js 预配）。**这是 CSS-mask SVG `<Icon src>` 组件，原样搬入不转 icon+**（IconPlus `<IconPlus name="ic_...">` 转换是步骤 6a 的工作）；源 `<Icon src="./public/uploads/icons/x.svg">` 的 src 路径重写为 `/uploads/icons/x.svg`（pathRewrite 规则 `{from: './public/uploads/', to: '/uploads/'}`，由 .umd-conversion.json 的 uploadsAssets.pathRewrite 提供）
    - 源项目 assets/shared/（或 public/shared/）下的共享件（.umd-conversion.json 的 chartCallSites.sharedFiles / ipInputCallSites.sharedFiles 列出者，连同伴随 css）按原相对路径拷入 <目标工程根> 对应目录，业务代码 import 路径不动——chart.jsx 与 ip-input.jsx 均由步骤 6b 删除并替换（Chart → @nce/eview-react/Chart、IPInput → @/shared/IPInput）
    - app.jsx 用源项目的版本替换 scaffold 的空壳 app.jsx，同时转换暗色模式：
       a. 删除 antd ConfigProvider（含 locale + theme.darkAlgorithm），**不要在业务代码再加任何 Provider**——scaffold main.jsx 已配好 IntlProvider（react-intl）+ eview 双 CSS import；scaffold **没有也不需要** eview-react ConfigProvider
@@ -171,7 +171,7 @@ node <skill目录>/scripts/extract-umd.cjs <源UMD文件路径> <目标工程根
 node <skill目录>/scripts/build-migration-plan.cjs <目标工程根>
 ```
 
-脚本读本 skill `references/component-mapping.md`（映射总表），对每个 antd 组件生成迁移行：**A**（有对应：eview 替换名 + importPath + 完整 keyDiffs + `components/<Name>.md` ref）/ **B**（无对应：手写模板 ref）；`Checkbox.Group`/`Radio.Group` 按完整 pattern 精确匹配（避免被当普通 Checkbox/Radio）；Select 类前置**多形态分流决策表**（importPath 仅默认形态，LLM 按调用点 mode/showSearch 分流 InputSelect/MultipleSelect）；`iconCallSites`/`chartCallSites`/`ipInputCallSites` 非空时注入 Icon 转换行、Chart 迁移行与 IPInput 迁移行（含 `sharedFilesToRemove` 标注待删源共享件）；同时写入 `globalRef`（拼写异常 + 回调签名速查表）。
+脚本读本 skill `references/component-mapping.md`（映射总表），对每个 antd 组件生成迁移行：**A**（有对应：eview 替换名 + importPath + 完整 keyDiffs + `components/<Name>.md` ref）/ **B**（无对应：手写模板 ref）；`Checkbox.Group`/`Radio.Group` 按完整 pattern 精确匹配（避免被当普通 Checkbox/Radio）；Select 类前置**多形态分流决策表**（importPath 仅默认形态，LLM 按调用点 mode/showSearch 分流 InputSelect/MultipleSelect）；`iconPlusCallSites`/`chartCallSites`/`ipInputCallSites` 非空时注入 IconPlus 转换行、Chart 迁移行与 IPInput 迁移行（含 `sharedFilesToRemove` 标注待删源共享件）；同时写入 `globalRef`（拼写异常 + 回调签名速查表）。
 
 ### `migrationPlan` 结构（enriched）
 
@@ -190,47 +190,45 @@ node <skill目录>/scripts/build-migration-plan.cjs <目标工程根>
 
 ## 步骤 6a：图标转换（派发 general 子 agent）
 
-原「逐组件替换」拆成 **6a 图标 / 6b 组件** 两次派发：图标转换的知识核心是 Icon.md（51KB，本 skill 最大组件文档——B/C 方案 recipe、`{}` 上下文规则、props 保留硬约束、residual 判定），与组件替换的迁移计划 + 逐组件 API 文档分开隔离上下文。
+原「逐组件替换」拆成 **6a 图标 / 6b 组件** 两次派发：图标转换的知识核心是 Icon.md（两分类：SVG 原样搬入 + IconPlus 转 `@hui/icon-plus` 静态 import；结构形态改写、`{}` 上下文规则、props 保留硬约束、residual 判定），与组件替换的迁移计划 + 逐组件 API 文档分开隔离上下文。
 
-**图标先行**的原因：`<Icon name>` 站点源自 ict-coder 的运行时 shim（与 antd 组件无关），先行转换后 6b 的手写重构（Menu→Accordion、Layout 骨架等）在已转换的 `<IconPlusIc*>` 静态 import 元素周围进行，静态 import 元素可自然嵌入任意重构结构；反过来组件先行会让 6a 的 residual 追源（跨文件静态数组绑定）面对手写重构后的新结构、更易断链。`check-icon-shim.cjs --strict` 幂等设计本就两处跑（6a 收尾 + 步骤 7 兜底），6b 期间引入的图标回归由步骤 7 拦。
+**图标先行**的原因：`<IconPlus name>` 站点源自 ict-coder 的图标方案（与 antd 组件无关），先行转静态 import 后 6b 的手写重构（Menu→Accordion、Layout 骨架等）在已转换的 `<IconPlusIc*>` 静态 import 元素周围进行，静态 import 元素可自然嵌入任意重构结构；反过来组件先行会让 6a 的 residual 追源（跨文件静态数组绑定）面对手写重构后的新结构、更易断链。`check-icon-plus.cjs` 幂等设计本就两处跑（6a 收尾 + 步骤 7 兜底），6b 期间引入的图标回归由步骤 7 拦。
 
 **派发前主 agent 提取精简计划**（在目标工程根执行；**6a/6b 共用同一份**，避免子 agent 读 `.umd-conversion.json` 全量——含 sourceCssTokens 等无关快照）：
 
 ```bash
-node -e "const j=require('./.umd-conversion.json');require('fs').writeFileSync('.migration-plan.json',JSON.stringify({migrationPlan:j.migrationPlan,globalRef:j.globalRef,antdComponents:j.antdComponents,iconCallSites:j.iconCallSites,chartCallSites:j.chartCallSites,ipInputCallSites:j.ipInputCallSites,i18nScenario:j.i18nScenario},null,2))"
+node -e "const j=require('./.umd-conversion.json');require('fs').writeFileSync('.migration-plan.json',JSON.stringify({migrationPlan:j.migrationPlan,globalRef:j.globalRef,antdComponents:j.antdComponents,iconPlusCallSites:j.iconPlusCallSites,chartCallSites:j.chartCallSites,ipInputCallSites:j.ipInputCallSites,i18nScenario:j.i18nScenario},null,2))"
 ```
 
-产物 `.migration-plan.json` 含七字段：`migrationPlan`（每组件分类 A/B + importPath + shellComponent + 完整 keyDiffs + ref + 涉及文件）、`globalRef`（拼写/回调速查表）、`antdComponents`（组件→文件映射，B 类判「上游已改写为 div」用）、`iconCallSites`（图标调用点预扫——**6a 只消费此字段**）、`chartCallSites`/`ipInputCallSites`（调用点 + 共享件路径）、`i18nScenario`。
+产物 `.migration-plan.json` 含七字段：`migrationPlan`（每组件分类 A/B + importPath + shellComponent + 完整 keyDiffs + ref + 涉及文件）、`globalRef`（拼写/回调速查表）、`antdComponents`（组件→文件映射，B 类判「上游已改写为 div」用）、`iconPlusCallSites`（`<IconPlus name>` 调用点预扫——**6a 只消费此字段**）、`chartCallSites`/`ipInputCallSites`（调用点 + 共享件路径）、`i18nScenario`。
 
-**触发判定（主 agent 派发前自查）**：`iconCallSites` 非空或 `grep -rl "<Icon\b" src/` 非空才派发 6a——**与 `antdIcons` 是否为空无关**（ict-coder 产物 `antdIcons` 恒 `[]` 但有大量 `<Icon name>` 站点，禁止因 `[]` 跳过）；两者皆空则跳过 6a 直接进 6b。
+**触发判定（主 agent 派发前自查）**：`iconPlusCallSites` 非空或 `grep -rl "<IconPlus\b" src/` 非空才派发 6a；两者皆空则跳过 6a 直接进 6b。
 
 **任务描述模板：**
 
 ```
-把目标 eview-react Vite 工程里的 <Icon name> 运行时 shim 与 @ant-design/icons 用法转换为 icon+ 静态 import：
+把目标 eview-react Vite 工程里的 <IconPlus name="ic_..."> 用法转换为 @hui/icon-plus 静态 import：
 
 目标工程根：<目标工程根>
 skill 目录：<skill目录>
 
-前置：读 <目标工程根>/.migration-plan.json 的 iconCallSites 字段（步骤 2 预扫的调用点清单：文件 + 行号 + name 值 + 类型）。
+前置：读 <目标工程根>/.migration-plan.json 的 iconPlusCallSites 字段（步骤 2 预扫的调用点清单：文件 + 行号 + name 值 + 类型）。
 
 操作：
-1. 项目级先选 B 还是 C：探测 https://octo.hdesign.huawei.com/ 可达性（如 curl -sI / WebFetch），全项目统一一种：
-   - 可达（内网）→ **方案 B 两段式**：node <skill目录>/scripts/match-icons.cjs <目标工程根> --plan（离线结构规划，产 icon-leaves.json，不改文件）→ 读 leaves 去重唯一名 + 同 turn 并行在线 getIconInfo?keyword=<名>&topK=2&source_id=6 查名（每唯一名只查一次，决策写 icon-b-decisions.json 缓存）→ node <skill目录>/scripts/match-icons.cjs <目标工程根> --apply-decisions --decisions <log>
-   - 不可达（外网）→ **方案 C**：node <skill目录>/scripts/match-icons.cjs <目标工程根> --apply（auto-转闭合形态：字面量/常量/扁平三元/数组/对象地图/wrapper/@ant-design/icons；链式/嵌套三元与未追源 → residual；--apply 是转换步骤不是可选，scan-only 不作为转换手段）
-2. residual 逐条按 <skill目录>/references/components/Icon.md 处理（未命中名从 top-K 候选选 / 跨边界追源转 / 真 OPEN 保 shim）；保留方案 A 的站点须在 .icon-shim-justified.json 写 { file, line, expr, source, closedSet, reason }——closedSet 结论的引用必对得上 Icon.md 实有章节，禁止编造不存在的章节名
+1. 跑 node <skill目录>/scripts/match-icons.cjs <目标工程根> --apply（auto-转闭合形态：字面量/常量/扁平三元/链式三元/数组/对象地图/wrapper；名经 normalizeIconPlusName 公式直算源 ic_... 名为真实 IconPlusIc* 导出名；链式/嵌套三元与未追源 → residual；--apply 是转换步骤不是可选，scan-only 不作为转换手段）
+2. residual 逐条按 <skill目录>/references/components/Icon.md §residual 处理（跨边界追源闭集两半同改转静态 import / 真 OPEN 后端字段手选真实 IconPlusIc* 或占位 IconPlusIcPublicTransverseRectangleTemplate / @ant-design/icons 残留手选真实名替换）；残留 <IconPlus name> 站点即未转换缺陷
 3. 收尾两跑：
-   - node <skill目录>/scripts/check-icon-shim.cjs <目标工程根> --strict（拦闭集误留 / STALE-SHIM-IMPORT / UNCONVERTED-ICON-SOURCE 数据源半改 / PROP_DROPPED_ON_ICON_REWRITE 丢 handler props / TERNARY_WRAP_LOST）
+   - node <skill目录>/scripts/check-icon-plus.cjs <目标工程根>（拦残留 <IconPlus name> / PROP_DROPPED_ON_ICON_REWRITE 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色）
    - residual 手改后必跑 node <skill目录>/scripts/check-jsx-extension.cjs <目标工程根> --fix 自净（residual 手改注入 .js/.ts 的 JSX，match-icons 的 renameJsxFiles 覆盖不到）
-4. 禁动范围：只处理图标站点、@ant-design/icons 导入、按 Icon.md 剥「纯图标 Button/IconButton 外壳」（props 原样搬到新 <IconPlusIc*>）——除此之外不改任何 antd 组件导入与 JSX 标签（组件替换是后续 6b 步骤的工作）
+4. 禁动范围：只处理 <IconPlus name> 站点、@ant-design/icons 导入、按 Icon.md 剥「纯图标 Button/IconButton 外壳」（props 原样搬到新 <IconPlusIc*>）、CSS-mask <Icon src> SVG 站点原样保留不动——除此之外不改任何 antd 组件导入与 JSX 标签（组件替换是后续 6b 步骤的工作）
 
-读 <skill目录>/references/migration-workflow.md 的 §3.0 整节 + <skill目录>/references/components/Icon.md（方案 B recipe / 方案 C 流程 / 「{}」上下文规则 / props 保留硬约束 / §name 解析——本任务的核心文档，务必先读）。
+读 <skill目录>/references/migration-workflow.md 的 §3.0 整节 + <skill目录>/references/components/Icon.md（两分类 / 名解析公式 / 结构形态 / 「{}」上下文规则 / props 保留硬约束 / §residual——本任务的核心文档，务必先读）。
 本任务描述已自包含：除上面 2 个文件与目标工程外，**不要读** skill 目录的其他文件（SKILL.md、scaffold/、scripts/ 均为主 agent 材料）。
 
-输出：图标方案（A/B/C）与 octo 探测结论 + 转换站点统计（auto 转换 / residual 手改 / 保 shim）+ residual 处理明细 + .icon-shim-justified.json 结论摘要 + check-icon-shim --strict 结果
+输出：转换站点统计（auto 转换 / residual 手改 / 残留检查）+ residual 处理明细 + check-icon-plus 结果
 ```
 
-步骤 7 的图标类失败（`icon-shim` / `icon-names` / TERNARY_WRAP_LOST / 图标相关 PROP_DROPPED）续接本子 agent 修复（复用图标上下文）。
+步骤 7 的图标类失败（`icon-plus` / TERNARY_WRAP_LOST / 图标相关 PROP_DROPPED）续接本子 agent 修复（复用图标上下文）。
 
 ## 步骤 6b：逐组件替换（派发 general 子 agent）
 
@@ -244,8 +242,8 @@ skill 目录：<skill目录>
 目标工程根：<目标工程根>
 skill 目录：<skill目录>
 
-前置：读 <目标工程根>/.migration-plan.json（migrationPlan + globalRef + antdComponents + chartCallSites + ipInputCallSites + i18nScenario 六字段；iconCallSites 属图标步骤、与本任务无关）。
-图标已由前一子 agent（6a）完成转换：<IconPlusIc*> 站点与保留的 @/shared/Icon shim 站点（方案A 判定结论在 .icon-shim-justified.json）一律不要动；若发现漏网的 <Icon name> 站点，按 <skill目录>/references/components/Icon.md「§name 解析」补处理并在输出中写明。
+前置：读 <目标工程根>/.migration-plan.json（migrationPlan + globalRef + antdComponents + chartCallSites + ipInputCallSites + i18nScenario 六字段；iconPlusCallSites 属图标步骤、与本任务无关）。
+图标已由前一子 agent（6a）完成转换：<IconPlusIc*> 站点与 CSS-mask <Icon src> SVG 站点一律不要动；若发现漏网的 <IconPlus name> 站点，按 <skill目录>/references/components/Icon.md「名解析段」补处理并在输出中写明。
 
 操作：
 1. 按 migrationPlan 逐组件替换（替换顺序：叶子组件 → 容器组件 → 布局骨架；每次只读当前需要的 reference）：
@@ -266,7 +264,7 @@ skill 目录：<skill目录>
 
 ## 步骤 7：终验证（机器兜底门禁）
 
-**测试结果文件**（主 agent 判定依据）：`<目标工程根>/.migration-result.json`（结构 + 判定细则见 [references/migration-workflow.md](references/migration-workflow.md) §4.25）。
+**测试结果文件**（主 agent 判定依据）：`<目标工程根>/.migration-result.json`（结构 + 判定细则见 [references/migration-workflow.md](references/migration-workflow.md) §4.24）。
 
 **必跑脚本**（`node <skill目录>/scripts/check-X.cjs <目标工程根>`，按序）：
 
@@ -289,17 +287,15 @@ skill 目录：<skill目录>
 17. `check-group-jsx.cjs`（**硬 FAIL**——`<Checkbox.Group>`/`<Radio.Group>` 残留）
 18. `check-divmessage.cjs`（**硬 FAIL**——type 非 `{default/success/error/warn}` 枚举 + 命令式 `message.xxx()` 残留）
 19. `check-select-form.cjs`（**硬 FAIL**——Select 系形态错配）
-20. `check-icon-shim.cjs --strict`（**硬 FAIL**——B/C 都跑；闭集误留 / STALE-SHIM-IMPORT / UNCONVERTED-ICON-SOURCE 数据源半改 / 丢 handler props / TERNARY_WRAP_LOST）
+20. `check-icon-plus.cjs`（**硬 FAIL**——残留 `<IconPlus name>` 未转 / 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色）
 21. `check-jsx-extension.cjs`（**硬 FAIL**——`.js`/`.ts` 承载 JSX；命中可 `--fix` 自动改名 + 修引用后重跑）
 22. `check-datepicker-format.cjs`（硬 FAIL + advisory——FORMAT_INVALID / RANGE_TYPE_INVALID / ANTD_PROP_RESIDUE）
-
-**方案 C 专属加跑**（项目级图标方案为 C / 外网 octo 不可达时，在步骤 20（check-icon-shim）之后）：`check-icon-names.cjs`（**硬 FAIL**——拦臆造的非 catalog 实有 IconPlusIc* 名；方案 B 不跑，其名真值来自在线接口）。
 
 **跳过**：`check-relative-imports.cjs`（步骤 4 已跑，读 `verification.relativeImports=PASS`）。
 
 **advisory 回应规则**：advisory 项发现的问题不阻断 PASS，但必须在 `.migration-result.json` 的对应字段（`tableDefaultReviews`/`cssReviews`/`tokenDriftReviews`/`propsPreservedReviews`/`stepsReviews`/`messageDialogReviews`/`accordionReviews`/`dropdownReviews`/`datePickerFormatReviews`/`confirmedSiteRepairs`）逐条写明「已修复 / 有意保留（理由）」；空回应视同未检查（FAIL）。
 
-**循环上限**：默认 5 轮。每轮 FAIL → 修复（**按失败项归因续接**：`icon-shim`/`icon-names`/TERNARY_WRAP_LOST/图标相关 PROP_DROPPED → 续接 6a 子 agent；其余组件类失败 → 续接 6b 子 agent；`jsx-extension` 先由主 agent 跑 `--fix` 兜底，修不掉再按注入内容归因）→ 主 agent 重跑全量脚本 → round+1。第 5 轮仍 FAIL 停止，向用户报告失败项 + 建议人工介入。PASS 后向用户报告：替换组件清单 / 手写件清单 / 图标方案与 residual 结论 / advisory 决策汇总 + 说明「本门禁为纯静态检查，npm install / dev server 运行时验证不在范围内，由用户环境自理」。
+**循环上限**：默认 5 轮。每轮 FAIL → 修复（**按失败项归因续接**：`icon-plus`/TERNARY_WRAP_LOST/图标相关 PROP_DROPPED → 续接 6a 子 agent；其余组件类失败 → 续接 6b 子 agent；`jsx-extension` 先由主 agent 跑 `--fix` 兜底，修不掉再按注入内容归因）→ 主 agent 重跑全量脚本 → round+1。第 5 轮仍 FAIL 停止，向用户报告失败项 + 建议人工介入。PASS 后向用户报告：替换组件清单 / 手写件清单 / 图标转换与 residual 结论 / advisory 决策汇总 + 说明「本门禁为纯静态检查，npm install / dev server 运行时验证不在范围内，由用户环境自理」。
 
 ## 组件映射
 
@@ -333,7 +329,7 @@ skill 目录：<skill目录>
 
 13. **黑白主题双轨切换**：源项目是单轨驱动（只切 `<html>` 的 `.dark`），产物需要双轨驱动——① 切 `<html>` 的 `.dark`（自定义 token 四层跟随）+ ② 切 `<body>` 的 `aui3_1_dark`（eview 组件库暗色覆盖层跟随）+ ③ 入口 import `aui3_1_dark.css`（class 切了才有样式）。三者配套，少任一轨黑白主题切换即坏（组件库不跟随 / 自定义 token 不跟随 / class 切了没样式）。**机器验证**：步骤 7 `check-dark-mode.cjs` 检测暗色需求（CSS 有 `.dark` 选择器 或 JS 有 `isDark`/`toggleDark`）后验证三轨完整性，缺任一轨 exit≠0 即 FAIL——见 [§4.11](references/migration-workflow.md)。
 
-14. **JSX 内容只能放 `.jsx`/`.tsx`**：Vite/esbuild 默认不对 `.js`/`.ts` 启用 JSX loader——`.js`/`.ts` 文件含 JSX 语法时项目启动报错。任何步骤（icon 改写（6a）/ 步骤 6b 组件替换 / LLM 手改）向 `.js`/`.ts` 注入 JSX，必须同步把文件改扩展名为 `.jsx`/`.tsx` 并修引用方显式扩展名 import。`match-icons.cjs` 的 `renameJsxFiles` 只覆盖 icon 步骤自己的改写、且只扫 `src/`；本约束由项目级 `check-jsx-extension.cjs` 兜底（来源无关，扫工程根含 `src/` 外 mock）。**机器验证**：步骤 7 `check-jsx-extension.cjs` AST 扫所有 `.js`/`.ts`，含 `JSXElement`/`JSXFragment` 节点即硬 FAIL；命中跑 `--fix` 自动 `.js→.jsx`/`.ts→.tsx` + 修引用后重跑——见 [§4.19](references/migration-workflow.md)。
+14. **JSX 内容只能放 `.jsx`/`.tsx`**：Vite/esbuild 默认不对 `.js`/`.ts` 启用 JSX loader——`.js`/`.ts` 文件含 JSX 语法时项目启动报错。任何步骤（IconPlus 改写（6a）/ 步骤 6b 组件替换 / LLM 手改）向 `.js`/`.ts` 注入 JSX，必须同步把文件改扩展名为 `.jsx`/`.tsx` 并修引用方显式扩展名 import。`match-icons.cjs` 的 `renameJsxFiles` 只覆盖 icon 步骤自己的改写、且只扫 `src/`；本约束由项目级 `check-jsx-extension.cjs` 兜底（来源无关，扫工程根含 `src/` 外 mock）。**机器验证**：步骤 7 `check-jsx-extension.cjs` AST 扫所有 `.js`/`.ts`，含 `JSXElement`/`JSXFragment` 节点即硬 FAIL；命中跑 `--fix` 自动 `.js→.jsx`/`.ts→.tsx` + 修引用后重跑——见 [§4.18](references/migration-workflow.md)。
 
 ## 转换阶段硬约束（步骤 3/4 期间）
 
@@ -342,7 +338,7 @@ skill 目录：<skill目录>
 3. **保留源项目暗色方案（CSS 类切换）**：`.dark` 挂 `<html>`（token 变量翻转）+ `aui3_1_dark` 挂 `<body>`（eview 暗色 CSS），步骤 3 删除 antd `ConfigProvider theme.darkAlgorithm`；antd 组件暗色留待步骤 6b 替换为 eview-react 后由暗色 CSS 覆盖
 4. **CSS 四层分类对齐 ict-coder**：`base.css`（基础色阶+@font-face+reset+scrollbar）、`light.css`（语义层 :root `--color-*`）、`theme.css`（角色层 :root `--primary`/`--surface`/`--font-body-*`）、`dark.css`（`.dark` 暗色覆盖）四文件对齐 ict 的 base/light/theme/dark 分类；`ant.css` 不搬（eview 用 `aui3_1.css` 替代）
 5. **相对导入不能有 `./src/...`**：`src/app.jsx` 导入同级用 `./context.jsx`，导入视图用 `./views/X.jsx`；`src/views/X.jsx` 导入上层数据用 `../data.js`
-6. **图标组件保留源项目原版**：搬入源项目的 `icon.jsx` 内容到 `src/shared/Icon/Icon.jsx`（`export function Icon`→`export default function Icon`，scaffold 的 `index.jsx` 桶已就位），不剥离 Lucide、不换 icon+ 静态 import（那是步骤 6a 的工作）。vite.config.js 已配 icon-plus proxy + transform
+6. **图标组件保留源项目 CSS-mask 版**：搬入源项目的 `icon.jsx` 内容到 `src/shared/Icon/Icon.jsx`（`export function Icon`→`export default function Icon`，scaffold 的 `index.jsx` 桶已就位）——这是 CSS-mask SVG `<Icon src>` 组件（`<span>` + `backgroundColor: currentColor` + `maskImage`），原样搬入不转 icon+（IconPlus `<IconPlus name="ic_...">` 转换是步骤 6a 的工作）。源 `<Icon src="./public/uploads/icons/x.svg">` 的 src 路径重写为 `/uploads/icons/x.svg`
 7. **不在业务代码引入额外 eview-react 依赖**：scaffold package.json 已预设 `@nce/eview-react` / `react-intl` / `@cloudsop/horizon` 等（骨架自带，不算转换时引入）；scaffold 预置的 `src/shared/` 包壳组件（Select/TextField 等）属 baseline，同上不算转换时引入——新增包壳须同步上面硬约束 #1 的「包壳组件清单」。业务代码保持 antd 组件导入，不替换为 `@nce/eview-react` 组件、不另装额外依赖（组件替换是步骤 6b 的工作）
 
 ## 命名异常速查
@@ -368,8 +364,8 @@ skill 目录：<skill目录>
 - **Table 分页栏位置偏移**：eview-react Table 分页栏在表格内部底部，`calc(100% - 3rem)` 在无固定高度容器中失效；详见 [Table.md](references/components/Table.md) § 分页栏位置偏移
 - **TextArea 暗色模式字数统计区域背景色不一致**：必须在 `src/shared/TextArea/TextArea.css` 加覆盖 `.aui3_1_dark .ev_textArea_area_container_num { background-color: transparent; }`；详见 [TextArea.md](references/components/TextArea.md) §4
 - **DropDown 弹出面板定位缺陷**：antd `placement="topLeft"` 迁移时不能照搬 `position="left"`；修复见 [DropDown.md](references/components/DropDown.md) §8
-- **`antdIcons:[]` 误判无图标 → 跳过 `match-icons.cjs` → 全落方案A**：触发条件看 `<Icon name` 站点（`grep -rl "<Icon\b" src/`）不看 `antdIcons`；见 [migration-workflow.md](references/migration-workflow.md) §0.1 警告 + §3.0
-- **图标改写丢事件 handler**：主题切换图标漏 `onClick={toggleDark}` → `isDark` 永不翻转（`check-dark-mode.cjs` 静态 PASS 拦不住的盲区）；`check-icon-shim.cjs --strict` 的 PROP_DROPPED_ON_ICON_REWRITE 拦手改丢的 handler；见 [Icon.md](references/components/Icon.md) 硬约束段
+- **`<IconPlus name>` 漏转 → 残留未转换站点**：触发条件看 `<IconPlus name` 站点（`grep -rl "<IconPlus\b" src/`）；残留 `<IconPlus name>` 站点 = 未转换缺陷，由 `check-icon-plus.cjs` 的 RESIDUAL_ICONPLUS 硬 FAIL 拦截；见 [Icon.md](references/components/Icon.md) 名解析段 + [migration-workflow.md](references/migration-workflow.md) §3.0
+- **图标改写丢事件 handler**：主题切换图标漏 `onClick={toggleDark}` → `isDark` 永不翻转（`check-dark-mode.cjs` 静态 PASS 拦不住的盲区）；`check-icon-plus.cjs` 的 PROP_DROPPED_ON_ICON_REWRITE 拦手改丢的 handler；见 [Icon.md](references/components/Icon.md) 硬约束段
 - **Table render i18n key 不对齐**：`t(cellValue, cellValue)` 取不到带前缀的 key，需 `t("deviceType." + value, value)`；脚本 `check-i18n-keys.cjs` 自动排查；见 [migration-workflow.md](references/migration-workflow.md) §3.5
 - **DivMessage 通知浮层导致输入框失焦**：详见 [DivMessage.md](references/components/DivMessage.md) § 通知浮层与输入组件焦点竞争
 - **onChartRendered 回调内二次调 getEchartsInstance()**：回调参数已是 echarts 实例，禁止再调；详见 [Chart.md](references/components/Chart.md) §4/§8

@@ -12,16 +12,14 @@
 
 **优先路径（`migrationPlan` 非 `null`，本 skill 步骤 5 `build-migration-plan.cjs` 已生成 enriched 版）**：直接读 `migrationPlan` 数组作为分类评估清单——每项已含 `antd` / `category`（A/B）/ `eview` / **`importPath`**（含 @/shared/ 包壳检测 + SHELL_COMPONENTS 硬编码兜底）/ **`shellComponent`** / **`keyDiffs`**（映射表完整原文，非一行摘要）/ `ref` / `files`。**A 类组件按 `ref` 读 `components/<Name>.md` 查完整 API，结合 `keyDiffs` + `importPath` 替换（`component-mapping.md` 无需读，`keyDiffs` 已含其差异摘要）**；仅 B 类按 `ref` 指引读对应 reference。**Chart 迁移行已由 `build-migration-plan.cjs` §2c 自动注入**（读 `chartCallSites.callSites` 非空时 push，category A、importPath `@nce/eview-react/Chart`、keyDiffs 含 `a2ui: true`/`theme` 补全提醒）——步骤 2 按 keyDiffs 改 import 路径 + 补 `a2ui`/`theme` 即可，无需手动发现 `<Chart>` 调用点。同时读 `globalRef`（`.umd-conversion.json` 顶层）获取静态拼写异常 + 回调签名速查表，跳过读 `component-mapping.md` 文末速查表。直接用 `migrationPlan` 的 `category` 统计规划替换顺序（叶子→容器→布局，见 §3.4；§0.2 手动分类跳过）。
 
-**回退路径（`migrationPlan` 为 `null`，步骤 5 未跑）**：读 `antdComponents` 字段（keys 即组件名列表）作为迁移清单，进入 §0.2 手动对照 `component-mapping.md` 分类。文件路径字段仅供参考（搬代码后路径可能变），以组件名为准。**图标发现看 `iconCallSites` 字段或 `grep -rl "<Icon\b" src/`**（见下文 `antdIcons` 陷阱，**不要用 `antdIcons` 字段**——其恒 `[]` 不代表无图标）。
+**回退路径（`migrationPlan` 为 `null`，步骤 5 未跑）**：读 `antdComponents` 字段（keys 即组件名列表）作为迁移清单，进入 §0.2 手动对照 `component-mapping.md` 分类。文件路径字段仅供参考（搬代码后路径可能变），以组件名为准。**图标发现看 `iconPlusCallSites` 字段或 `grep -rl "<IconPlus\b" src/`**。
 
-**`antdIcons` 只统计 `@ant-design/icons` 命名导入，不代表有无图标**。ict-coder 产物普遍用**自定义 `<Icon name="...">` 运行时 shim**（`public/shared/icon.jsx`，源码里的"方案A形式"组件）、不用 `@ant-design/icons`，故 `antdIcons` **恒为 `[]`**——但实际有大量 `<Icon name>` 调用点（复杂页面 31 处、preview3 20+ 处），**正是方案 C/B 要识别改写的目标**（C 跑 `match-icons.cjs` 扫描、B 由 LLM 逐个在线 `getIconInfo` 匹配）。**判断是否有图标看 `iconCallSites` 字段（上游 `extract-umd.cjs` 预扫）或 `<Icon name` 调用点，不看 `antdIcons`**：
+ict-coder 产物有两类图标：**SVG**（`<Icon src="./public/uploads/icons/x.svg">`，CSS-mask，原样搬入不转）与 **IconPlus**（`<IconPlus name="ic_...">`，转 `@hui/icon-plus` 静态 import）。判断是否需要走 §3.0 图标步骤看 `<IconPlus name` 站点：
 > ```bash
-> # iconCallSites 已预扫时直接用；否则 grep 确认
-> grep -rl "<Icon\b" <目标工程>/src/
+> # iconPlusCallSites 已预扫时直接用；否则 grep 确认
+> grep -rl "<IconPlus\b" <目标工程>/src/
 > ```
-> `iconCallSites` 非空或 grep 输出非空即有图标站点，**必须走 §3.0 图标步骤**（C 跑 `match-icons.cjs` / B 在线 `getIconInfo` 匹配），**禁止因 `antdIcons: []` 跳过图标步骤**（C 下即禁止跳过 `match-icons.cjs`）。源码 `<Icon name>` shim ≠ 产物方案A，其字面量站点必须转 B/C 静态 import。
->
-> **`shimRetained` 引用必对得上 Icon.md 实有章节；每项附 closed-set 追源结论**：residual 阶段保留方案 A 的每处站点须在 `.icon-shim-justified.json` 写 `{ file, line, expr, source, closedSet, reason }`——`closedSet:true`（闭合）不该留（应转 icon+）；`closedSet:false` 须 reason 含具体 OPEN 证据（后端接口/运行时自由取值/props 字段且源不在已扫文件）。`closedSet` 语义：`false`=OPEN 放行保 shim；`true`=闭合应转、误留则拦。**禁止编造不存在的 Icon.md 章节引用**当保留依据（实测回归：LLM 臆造「函数参数传入的 icon prop（跨组件边界）」「OBJ[runtimeKey] 计算属性访问」之类 Icon.md 根本没有的章节名——一切引用须以 Icon.md 实有标题为准）。`scripts/check-icon-shim.cjs --strict` 自动拦无结论/`closedSet:true`/幻觉章节/缺 OPEN 证据（图标步骤内跑，见 §3.0 / Icon.md recipe 步 7）。
+> `iconPlusCallSites` 非空或 grep 输出非空即有 IconPlus 站点，**必须走 §3.0 图标步骤**（`match-icons.cjs --apply` 直算 `ic_...` 名转静态 import）。`<Icon src>` SVG 站点由步骤 3 搬入 + 路径重写，不走 §3.0。
 
 > 组件清单已由本 skill 步骤 2 生成并写入状态文件，不需要手动 grep 扫描 `src/`。`migrationPlan` 是否非 `null` 决定走优先路径（跳过 §0.2 手动分类）还是回退路径（手动对照大表）。
 
@@ -59,32 +57,29 @@
 
 > 按组件映射总表替换。
 
-### 3.0 图标（方案 B/C 名匹配 + 静态 import）/ 图表（包导入）
+### 3.0 图标（IconPlus → @hui/icon-plus 静态 import）/ 图表（包导入）
 
-> **图标步骤触发条件 = `src/` 下存在 `<Icon name` 调用点（`grep -rl "<Icon\b" src/` 非空）或 `@ant-design/icons` 用法，与 `.umd-conversion.json` 的 `antdIcons` 是否为空无关**。源项目的 `<Icon name="...">` 运行时 shim（`public/shared/icon.jsx`）是源码里的"方案A形式"组件，但**不等于产物方案A**：其 `<Icon name="字面量">` 调用点、以及**成员表达式 `name={t.icon}` / `name={MENU[0].icon}`（绑到同文件/跨文件静态数组）**都是方案 C/B 的**主要目标**，必须跑 `match-icons.cjs`（C）或在线匹配（B）转为 `import { IconPlusIcXxx } from '@hui/icon-plus'` 静态 import；只有真动态名（`name={row.iconField}` 类运行时数据，绑不到任何已扫文件中的静态数组常量）才落产物方案A shim。**`antdIcons: []` 时只要 src/ 有 `<Icon name` 站点就必跑图标步骤，禁止跳过**（ict-coder 产物 `antdIcons` 恒 `[]` 但有大量 `<Icon name>` 站点——见 §0.1 警告）。
+> **图标步骤触发条件 = `src/` 下存在 `<IconPlus name` 调用点（`grep -rl "<IconPlus\b" src/` 非空）或 `@ant-design/icons` 用法**。图标分两类：**SVG**（`<Icon src="./public/uploads/icons/x.svg">`，CSS-mask，原样搬入不转、不走本步骤）与 **IconPlus**（`<IconPlus name="ic_...">`，转 `@hui/icon-plus` 静态 import、本步骤目标）。源 `<IconPlus name>` 的 `name` 值是完整 `ic_<domain>_<rest>` 标识符，经 `normalizeIconPlusName` 公式直算即得真实导出名（`ic_public_files`→`IconPlusIcPublicFiles`）。
 >
-> **已落方案A的产物可原地补救**（仅方案 C）：若产物调用点仍为 `<Icon name="字面量" .../>` 或 `name={t.icon}`（前次迁移漏跑图标步骤），直接 `node scripts/match-icons.cjs <工程根> --apply` 即可把字面量站点 + 数据数组动态名站点转为方案 C 静态 import（脚本幂等：已含 `IconPlusIc` 的站点自动跳过）。**方案 B 项目不跑 `match-icons.cjs --apply`**（catalog 名匹配）；但跑 `--plan` + `--apply-decisions`（结构改写 + 在线名，catalog-free，见 §3.0 B 分支）——B 的名匹配靠在线 `getIconInfo`、非离线 catalog，补救由 LLM 按 [Icon.md](components/Icon.md)「方案 B 在线匹配执行 recipe」两段式处理。`--apply` 还会自动把因改写引入 JSX 的 `.js`→`.jsx` / `.ts`→`.tsx` 并修引用方显式扩展名 import。
+> **已转换的产物可原地补救**：若产物调用点仍为 `<IconPlus name="ic_..." .../>`（前次迁移漏跑图标步骤），直接 `node scripts/match-icons.cjs <工程根> --apply` 即可把字面量站点 + 数据数组动态名站点转为静态 import（脚本幂等：已含 `IconPlusIc*` 的站点自动跳过）。`--apply` 还会自动把因改写引入 JSX 的 `.js`→`.jsx` / `.ts`→`.tsx` 并修引用方显式扩展名 import。
 
-**项目级先选 B 还是 C**：迁移开始先探测 `https://octo.hdesign.huawei.com/` 可达性（如 `curl -sI https://octo.hdesign.huawei.com/` / WebFetch），全项目统一一种：
-- **可达（内网）→ 方案 B（两段式，catalog-free）**：`node scripts/match-icons.cjs <工程根> --plan` 离线结构规划（产 `icon-leaves.json`，不改文件、不读 catalog）→ LLM 读 leaves 去重唯一名 + 同 turn 并行调 `getIconInfo?keyword=<名>&topK=2&source_id=6` + `icon-b-decisions.json` 缓存（每唯一名只查一次）→ `node scripts/match-icons.cjs <工程根> --apply-decisions --decisions <log>` 用决策日志名做结构改写（接口返回 `icons[0].name` 为原始分隔符形式如 `ic_public_search`，原样写入决策日志 `iconPlusName`；脚本 `loadDecisions` 经 `normalizeIconPlusName` 归一化为 `IconPlusIcPublicSearch`，LLM 不自行拼接包导出名；无占位；缺名即报错零改写）。详见 [Icon.md](components/Icon.md)「方案 B 在线匹配执行 recipe」。内网接口必返回名，故无占位 `IconPlusIcPublicTransverseRectangleTemplate`、产物零 catalog 名。
-- **不可达（外网）→ 方案 C**：**跑 `node scripts/match-icons.cjs <目标工程根> --apply`**（`--apply` 是转换步骤、**不是可选**；scan-only 无 `--apply` 只出报告不转换、仅复核用，不作为转换手段）。`--apply` 扫 `src/` 下 `<Icon name="..." />`/`<Icon name={...}/>`（含常量传播、三元、变量分流）+ `@ant-design/icons` 调用点，按 [match-icons.cjs](../scripts/match-icons.cjs) `matchOne` 离线匹配 `icons/icon-plus-names.json`（顶层 key 是按图标名前置词分桶、**非语义领域**；候选打分用 token 重叠+子串，不按桶优先），**auto-转**：confirmed 字面量 + **闭集动态形态**（对象地图 `cat = OBJ[key]; cat.icon` / 数组 `name={t.icon}` / 扁平三元 / wrapper `icon` prop / `@ant-design/icons`；**链式/嵌套三元与未追源标识符 → residual**）→ `<IconPlusIc…/>` 静态 import + `.js`→`.jsx` 自动；未命中的用占位 `IconPlusIcPublicTransverseRectangleTemplate` 顶替并带候选进 residual。**residual**（未命中名带 top-K 候选 + 链式/嵌套三元 + untraced 跨边界 props/useMemo/推入函数闭合集）**不 auto-apply**——交 LLM 按 [Icon.md](components/Icon.md) §name 解析 统一原则处理（未命中名从候选选 / 跨边界追源转 / 真 OPEN 保 shim），再跑 `scripts/check-icon-shim.cjs --strict`（图标步骤内跑，见 Icon.md recipe 步 7）拦闭集误留与未判站点。报告写 **OS 临时目录**（不进产物根）、`--apply` 结束清理。iconSize：源 `size` 原样透传（icon+ 静态 import 支持 rem/px/数字，不转换；仅方案A shim 的 getIcon API 转数字）。 **方案 A/B/C 的选择只由图标名决定**：size/color/variant 是独立 props（透传或 shim 内部处理），不影响方案选择——尺寸/颜色异常不因此退方案A，名匹配命中即落对应方案。`--topk N` 控候选数（默认 5）。**无网络依赖、彻底离线；禁止因 residual 整体放弃方案C**——residual 由 LLM 在会话内按控制台/临时报告逐条复核。
+**跑 `node scripts/match-icons.cjs <目标工程根> --apply`**（`--apply` 是转换步骤、**不是可选**；scan-only 只出报告不转换、仅复核用，不作为转换手段）。`--apply` 扫 `src/` 下 `<IconPlus name="..." />`/`<IconPlus name={...}/>`（含常量传播、三元、变量分流），按 [match-icons.cjs](../scripts/match-icons.cjs) `normalizeIconPlusName` 公式直算 `ic_...` 名为真实 `IconPlusIc*` 导出名，**auto-转**：confirmed 字面量 + **闭集动态形态**（对象地图 `cat = OBJ[key]; cat.icon` / 数组 `name={t.icon}` / 扁平三元 / 链式三元全叶 / wrapper `icon` prop 两半改写；**链式/嵌套三元含不可解析分支与未追源标识符 → residual**）→ `<IconPlusIc…/>` 静态 import + `.js`→`.jsx` 自动。源名恒是 `ic_...` 形式，公式必产出真实导出名，**无"未命中"、无占位自动落**。**residual**（untraced 跨边界 props/useMemo/推入函数闭合集 + 含不可解析分支的链式三元）**不 auto-apply**——交 LLM 按 [Icon.md](components/Icon.md) §residual 处理（跨边界追源闭集两半同改转静态 import / 真 OPEN 后端字段手选真实 `IconPlusIc*` 或占位 `IconPlusIcPublicTransverseRectangleTemplate`），再跑 `scripts/check-icon-plus.cjs`（图标步骤内跑，见 Icon.md 收尾）拦残留 `<IconPlus name>` 与丢 handler props。报告写 **OS 临时目录**（不进产物根）、`--apply` 结束清理。iconSize：源 `size` 原样透传（icon+ 静态 import 支持 rem/px/数字，不转换）。无 `color` 时 `iconColor={['currentcolor']}`；`size`→`iconSize`、`variant`→`type`。**无网络依赖、彻底离线；禁止因 residual 整体放弃**——residual 由 LLM 在会话内按控制台/临时报告逐条复核。
 
-B 与 C 仅名匹配方式不同，命中后用法一致：`import { IconPlusIcXxx } from '@hui/icon-plus'` 静态 import，把 `<Icon name="search" />` 替换为 `<IconPlusIcPublicSearch ... />`。组件名合成因方案而异：**C** `matchOne` 合成 `"IconPlusIc" + Domain + Name`（catalog 桶前缀 + 基名）；**B** 取 `getIconInfo` 返回 `icons[0].name` 原始分隔符形式（如 `ic_public_search`）原样写入决策日志，由脚本 `normalizeIconPlusName` 归一化为 `IconPlusIcPublicSearch`（禁止手拼 Domain+Name）；无 `color` 时 `iconColor={['currentcolor']}`；`size`→`iconSize`（支持 rem/px/数字）。C 的 confirmed/residual/UNMATCHED 分级、孤儿名占位、数据数组 Phase B 整组改写、wrapper Phase C 两半改写、`.js`→`.jsx` 自动等机制详见 [Icon.md](components/Icon.md) §name 解析 + §动态名 + §wrapper + 「迁移工作流要点」（本文不重述）。
+> **`{}` 上下文规则（缺陷一/二教训）**：剥离 `<IconPlus name={X}/>` 包装时，改写结果 `X`（如 `cond ? <A/> : <B/>`、`group.icon`）**仅当原处 JSX 子节点位才包 `{X}`**；三元分支/对象值/数组元素/prop 容器/箭头体/return 等表达式位一律裸 `X`，否则 `{}` 被解析为对象字面量/块语句而语法报错。脚本 `--apply`（三元 + 数据数组 render + 图标-prop wrapper 内部）已按 `wrapIfNeeded` 遵守；LLM residual 手改链式三元、prop 驱动调用方同步更新、wrapper 安全闸 residual 等场景务必同此规则。详见 [Icon.md](components/Icon.md)「`<IconPlus name={X}/>` 改写的 `{}` 上下文规则」表 +「图标-prop wrapper 组件」小节。
 
-> **`{}` 上下文规则（缺陷一/二教训）**：剥离 `<Icon name={X}/>` 包装时，改写结果 `X`（如 `cond ? <A/> : <B/>`、`group.icon`）**仅当原处 JSX 子节点位才包 `{X}`**；三元分支/对象值/数组元素/prop 容器/箭头体/return 等表达式位一律裸 `X`，否则 `{}` 被解析为对象字面量/块语句而语法报错。脚本 `--apply`（三元 + 数据数组 render + 图标-prop wrapper 内部）已按 `wrapIfNeeded` 遵守；LLM residual 手改链式三元、prop 驱动调用方同步更新、wrapper 安全闸 residual 等场景务必同此规则。详见 [Icon.md](components/Icon.md)「`<Icon name={X}/>` 改写的 `{}` 上下文规则」表 +「图标-prop wrapper 组件」小节。
-
-> **⚠️ props 保留规则（缺陷三教训，必读）**：闭集自动改写站点（`--apply`/`--apply-decisions`）经 `collectPassthroughProps` 已透传 `<Icon>` 上的非 icon props（不会丢）；**须 LLM 显式搬 props 的场景限于 residual 手改站点 + 剥 antd 纯图标 Button/IconButton 外壳**（props 在父 `<Button>` 上、脚本不碰 Button）——必须把原调用点所有非 icon props 原样搬到新 `<IconPlusIc*>`，否则交互断链。高频受害：主题切换图标漏 `onClick={toggleDark}` → `isDark` 永不翻转、暗色三轨永不触发（`check-dark-mode.cjs` 静态 PASS 拦不住，见 §4.11 盲区）。完整改写清单 + 正反例 + 收尾复核见 [Icon.md](components/Icon.md) §「⚠️ 硬约束：改写 `<Icon>` 调用点必须保留原 DOM/交互 props」；机器兜底 `check-icon-shim.cjs --strict` PROP_DROPPED_ON_ICON_REWRITE 拦手改丢的 handler（见 §3.0 步7 / Icon.md recipe，仅核 HANDLER_PROPS，title/aria/箭头是盲区须人工复核）。阶段3 收尾必须 grep `toggleDark` 确认有实际调用点（详见 §4.11）。
+> **⚠️ props 保留规则（缺陷三教训，必读）**：闭集自动改写站点（`--apply`）经 `collectPassthroughProps` 已透传 `<IconPlus>` 上的非 icon props（不会丢）；**须 LLM 显式搬 props 的场景限于 residual 手改站点 + 剥 antd 纯图标 Button/IconButton 外壳**（props 在父 `<Button>` 上、脚本不碰 Button）——必须把原调用点所有非 icon props 原样搬到新 `<IconPlusIc*>`，否则交互断链。高频受害：主题切换图标漏 `onClick={toggleDark}` → `isDark` 永不翻转、暗色三轨永不触发（`check-dark-mode.cjs` 静态 PASS 拦不住，见 §4.11 盲区）。完整改写清单 + 正反例 + 收尾复核见 [Icon.md](components/Icon.md) §「⚠️ 硬约束：改写 `<IconPlus>` 调用点必须保留原 DOM/交互 props」；机器兜底 `check-icon-plus.cjs` PROP_DROPPED_ON_ICON_REWRITE 拦手改丢的 handler（仅核 HANDLER_PROPS，title/aria/箭头是盲区须人工复核）。阶段3 收尾必须 grep `toggleDark` 确认有实际调用点（详见 §4.11）。
 >
-> **residual 收尾自净（步 7 之后必跑，B/C 都适用）**：图标步骤 residual 手改（untraced 跨边界追源 / 占位 `IconPlusIcPublicTransverseRectangleTemplate` 替换 / 链式三元）会在 `.js`/`.ts` 数据文件里注入 `<IconPlusIc*>` JSX。`match-icons.cjs` 的 `renameJsxFiles` 只对 `--apply`/`--apply-decisions` **自己改写**的文件改名，**LLM residual 手改的文件不经过它**——且重跑 `--apply` 也救不回（手改后文件无 `<Icon name>` 站点，扫描不进 byFile）。故 residual 收尾后必跑 `node scripts/check-jsx-extension.cjs <工程根> --fix`：AST 扫工程根所有 `.js`/`.ts`（含 `src/` 外 mock），含 `JSXElement`/`JSXFragment` 的自动 `.js→.jsx`/`.ts→.tsx` + 工程级修引用方显式扩展名 import，让 icon 步骤自净（不等步骤 3 闸门兜底）。见 §4.19 + SKILL.md 硬约束 #14。
+> **residual 收尾自净（步 7 之后必跑）**：图标步骤 residual 手改（untraced 跨边界追源 / 占位替换 / 链式三元）会在 `.js`/`.ts` 数据文件里注入 `<IconPlusIc*>` JSX。`match-icons.cjs` 的 `renameJsxFiles` 只对 `--apply` **自己改写**的文件改名，**LLM residual 手改的文件不经过它**——且重跑 `--apply` 也救不回（手改后文件无 `<IconPlus name>` 站点，扫描不进 byFile）。故 residual 收尾后必跑 `node scripts/check-jsx-extension.cjs <工程根> --fix`：AST 扫工程根所有 `.js`/`.ts`（含 `src/` 外 mock），含 `JSXElement`/`JSXFragment` 的自动 `.js→.jsx`/`.ts→.tsx` + 工程级修引用方显式扩展名 import，让 icon 步骤自净（不等步骤 3 闸门兜底）。见 §4.18 + SKILL.md 硬约束 #14。
 
-| 组件 | 源项目用法 | 迁移后（B/C 静态 import） |
+| 组件 | 源项目用法 | 迁移后（静态 import） |
 |------|-----------|------------------|
-| Icon | `<Icon name="search" size={14} />`（`./public/shared/icon.jsx`） | `import { IconPlusIcPublicSearch } from '@hui/icon-plus'` + `<IconPlusIcPublicSearch iconSize={14} iconColor={['currentcolor']} />`（名由 B 在线 / C catalog 匹配；**C** confirmed 自动落、residual 交 LLM 选；**B** 全部名由 getIconInfo 决策日志给定，residual 仅限 untraced 跨边界结构站点、名同样取自决策日志） |
+| IconPlus | `<IconPlus name="ic_public_search" size={14} />` | `import { IconPlusIcPublicSearch } from '@hui/icon-plus'` + `<IconPlusIcPublicSearch iconSize={14} iconColor={['currentcolor']} />`（名经 `normalizeIconPlusName` 公式直算源 `ic_...` 名；confirmed 自动落、residual 交 LLM 追源/手选） |
+| Icon (SVG) | `<Icon src="./public/uploads/icons/search.svg" size="1rem" />` | 原样搬入：`import Icon from '@/shared/Icon'` + `<Icon src="/uploads/icons/search.svg" size="1rem" />`（CSS-mask currentColor 暗色跟随，不转 icon+） |
 | Chart | `<Chart name="BarChart" option={...} />`（`../../../public/shared/chart.jsx`） | `import Chart from '@nce/eview-react/Chart'`（任意位置，包导入；**Chart 已在 `migrationPlan` 里**——由 `build-migration-plan.cjs` §2c 读 `chartCallSites` 注入，keyDiffs 含 `a2ui`/`theme` 补全提醒；**option 必须显式补 `a2ui: true` + `theme`**：`theme` 必须响应式引用 `useApp().isDark`（`isDark` 来自 `src/context.jsx` 的 AppProvider，本 skill 步骤 3 已保留）——`theme: isDark ? 'hdesign-dark' : 'hdesign-light'`，禁止静态字符串（暗色切换图表不跟随）；推荐 `const chartBase = { a2ui: true, theme: isDark ? 'hdesign-dark' : 'hdesign-light' }` 聚合展开，见 [Chart.md](components/Chart.md)**） |
 
-> **方案 A（B/C 兜底，仅留真运行时数据）**：经脚本常量传播 + Phase B 数组绑定 + LLM 跨组件追源仍无法确定 icon+ 名的调用点（典型：`name={row.iconField}` 类**后端运行时数据**，row 来自接口/props、迁移时值不可预知；或成员表达式绑不到任何已扫文件中的静态数组常量；或数组含非字符串字面量字段、集合不封闭），保留 scaffold `src/shared/Icon` 的 `<Icon name="...">` 契约、调用点零改动，`--apply` 仅修 import 路径（`public/shared/icon` → `@/shared/Icon`，具名→默认导入）。链式/嵌套三元、未追源标识符 `name={x}` 仍由 LLM 在 residual 阶段静态解析（recipe 见 [Icon.md](components/Icon.md)「动态名」段）；**成员表达式 `name={t.icon}` / `name={MENU[0].icon}` 绑到静态数组字面量（封闭集合）的，由 `--apply` 自动整组改写为 icon+ 元素塞进 data + render `{t.icon}`，不落 A**。见 [components/Icon.md](components/Icon.md) 渲染方式段。跑 `scripts/check-relative-imports.cjs`（§4.1）扫残留 `./public/shared/...` 旧路径。
+> **residual（untraced / 真 OPEN）**：经脚本常量传播 + 数组绑定 + LLM 跨组件追源仍无法确定 icon+ 名的调用点（典型：`name={row.iconField}` 类**后端运行时数据**，row 来自接口/props、迁移时值不可预知；或成员表达式绑不到任何已扫文件中的静态数组常量；或数组含非字符串字面量字段、集合不封闭；或链式/嵌套三元含不可解析分支）→ 报 `untracedSites` 交 LLM 按 [Icon.md](components/Icon.md) §residual 处理：闭合集两半同改转静态 import（直算 `ic_...` 名）；真 OPEN 后端字段手选真实 `IconPlusIc*` 或占位 `IconPlusIcPublicTransverseRectangleTemplate`。残留 `<IconPlus name>` 站点即未转换缺陷，由 `check-icon-plus.cjs` RESIDUAL_ICONPLUS 硬 FAIL 拦截。`<Icon src>` SVG 站点原样搬入不动（见 [Icon.md](components/Icon.md) SVG 段）。
 >
-> **icon 转换契约（详见 [Icon.md](components/Icon.md) §name 解析与方案A 判定）**：方案A（`src/shared/Icon` shim）仅当 name 值集合 OPEN（后端自由取值 / prop 源不可追·非闭集）；其余闭合集（字面量/常量/扁平三元/数据结构字段/wrapper）一律转 icon+。C `--apply` auto-转脚本能静态到达的闭合形态（字面量/常量/扁平三元/数组/对象地图/wrapper/`@ant-design/icons`）；**链式/嵌套三元与未追源标识符 → residual 交 LLM**；追不到源的（含跨边界 props/useMemo/推入函数闭合集——纯正则追不动跨组件数据流）报 `untracedSites`（不断言方案A、keep shim 可运行+修 import），交 LLM 判（闭合→转 / 真 OPEN→保 shim）。`check-icon-shim.cjs --strict`（图标步骤内跑，见 Icon.md「方案 B recipe」步 7）拦闭集误留与未判站点 + TERNARY_WRAP_LOST。B 两段式 `--plan`+`--apply-decisions` 按同一契约 + [Icon.md](components/Icon.md) recipe 转，仅跨边界 residual 手工。
+> **icon 转换契约（详见 [Icon.md](components/Icon.md) 名解析段）**：源 `<IconPlus name="ic_...">` 的 name 是完整 `ic_<domain>_<rest>` 标识符，`normalizeIconPlusName` 公式直算即真实导出名。`--apply` auto-转脚本能静态到达的闭合形态（字面量/常量/扁平三元/链式三元全叶/数组/对象地图/wrapper）；**含不可解析分支的链式/嵌套三元与未追源标识符 → residual 交 LLM**；追不到源的（含跨边界 props/useMemo/推入函数闭合集——纯正则追不动跨组件数据流）报 `untracedSites`，交 LLM 判（闭合→转静态 import / 真 OPEN→手选真名或占位）。`check-icon-plus.cjs`（图标步骤内跑，见 Icon.md 收尾）拦残留 `<IconPlus name>` + 丢 handler props + TERNARY_WRAP_LOST + ICONCOLOR_STRING（iconColor 字符串非数组）。
 > 图表契约（`<Chart name option />`、ResizeObserver 自适应、ref 方法）由 `@nce/eview-react/Chart` 原生提供；**但源 Chart 封装在 `setSimpleOption` 前注入的 `theme` + `a2ui: true` 不会随包导入自动补**——所有图表 option 必须显式携带两项，`theme` 由全局暗色状态派生（`.dark` 切主题靠业务 option 驱动），详见 [components/Chart.md](components/Chart.md)。
 
 ### 3.1 A 类（有对应）：改 props
@@ -349,21 +344,7 @@ node <skill目录>/scripts/check-messagedialog-defaults.cjs <目标工程根>
 
 advisory 模式 exit 0，但每个待核 `<MessageDialog>` 必须在 `.migration-result.json` 的 `messageDialogReviews` 写明决策（如 `"源 antd Modal.confirm 图标在标题区，已补 iconLocation='title'"` 或 `"源确实要图标在内容区，保留 content"`）。未逐条回应视同 FAIL。
 
-### 4.13 IconPlusIc* 名实有性（check-icon-names.cjs）—— 仅方案 C
-
-> **方案 C 专属**：本闸门校验产物 `IconPlusIc*` 名是否为 `references/icons/icon-plus-names.json` **离线 catalog 快照**的实有条目——这正是方案 C 的真值（`match-icons.cjs` 离线匹配的唯一 ground truth）。**方案 B（内网）不跑此闸门**：方案 B 的名由在线 `getIconInfo` 接口匹配（真值是实包/在线服务，非离线快照），版本漂移时会出现「实包有、快照无」的名，跑此闸门会误报 FAIL。**方案 A** 产物无 `IconPlusIc*` 名（`<Icon>` shim），跑了亦 no-op。项目级 B/C 二选一（探 `https://octo.hdesign.huawei.com/` 可达性：内网→B / 外网→C），见 [§3.0](#) 与 [components/Icon.md](components/Icon.md) 渲染方式。
-
-方案 C 转换后，产物中每个 `IconPlusIc{Domain}{Name}` 标识符（import specifier、JSX 标签、标识符引用）都必须是该 catalog 的实有条目。防的回归：LLM residual 复核时臆造 `IconPlusIc{Domain}{Name}`——拿桶前缀 + 源名 PascalCase 基名拼接，既不验证 entry 在该桶存在、又常拼错桶（实测：源 `siren`→`IconPlusIcPublicAlarm`，但 `Alarm` 只在 Ict 桶；源 `building-2`→`IconPlusIcIctBuilding2`，全库无 `Building2`）。`match-icons.cjs --apply` 对孤儿名（catalog 无任何匹配、无候选）已自动落占位 `IconPlusIcPublicTransverseRectangleTemplate`（实有条目），本闸门兜底扫产物所有 `IconPlusIc*` 拦漏网的非实有名。
-
-脚本 `scripts/check-icon-names.cjs`，纯静态正则（去注释后扫 `IconPlusIc[A-Z][A-Za-z0-9]*`），跳过 `src/shared/`（同 `check-imports.cjs` 惯例），对照 catalog 实有集逐一校验。
-
-```bash
-node <skill目录>/scripts/check-icon-names.cjs <目标工程根>   # 仅方案 C（外网）项目跑
-```
-
-硬 FAIL：任一 `IconPlusIc*` 名非 catalog 实有条目 → exit 1（报 `INVALID-ICON-NAME` + file:line:名）。修复：residual 名只能取候选[0] / 占位 / catalog 实有名，禁止拼接 `IconPlusIc{Domain}{Name}`；孤儿名交 `match-icons.cjs --apply` 自动落占位。详见 [components/Icon.md](components/Icon.md) residual 铁律③。
-
-### 4.14 Menu→Accordion 迁移正确性检查（硬 FAIL + advisory 必跑）
+### 4.13 Menu→Accordion 迁移正确性检查（硬 FAIL + advisory 必跑）
 
 > 对应 component-mapping.md Menu 行 + components/Accordion.md §4/§5/§8/§9/§10。antd Menu→eview Accordion 是「带 `expanded` 语义反转 + 字段重命名（`key/label`→`value/title`）+ 默认值反向坑（`hideIcons`/`hideTitleBar` 默认必加）」的高错迁移，文档已强约束，本脚本做机器兜底——Menu/Accordion 此前无专属校验脚本，`expanded` 语义反转这类易错点全靠 LLM 自觉，弱模型最常漏。
 
@@ -387,7 +368,7 @@ node <skill目录>/scripts/check-accordion.cjs <目标工程根>
 
 硬 FAIL 项 exit≠0 即 FAIL；advisory 项 exit=0 但每个待核 `<Accordion>` 必须在 `.migration-result.json` 的 `accordionReviews` 写明决策，未逐条回应视同 FAIL。工程无 `<Accordion>` → PASS 不报。
 
-### 4.15 Breadcrumb→Crumbs 迁移正确性检查（硬 FAIL 必跑）
+### 4.14 Breadcrumb→Crumbs 迁移正确性检查（硬 FAIL 必跑）
 
 > 对应 component-mapping.md Breadcrumb 行 + components/Crumbs.md §2/§4/§5。antd Breadcrumb→eview Crumbs 是「prop 重命名（`items`→`data`）+ 字段重命名（`href`/`path`→`url`）+ 拼写反转（`separator`→`seprator`）」的高错迁移。`title` 两边同名会掩护 `href`/`path` 漏改（最常见失败），且 `<Breadcrumb.Item>` JSX 子元素形态要拍平成 `data` 数组——文档已强约束，本脚本做机器兜底。
 
@@ -405,7 +386,7 @@ node <skill目录>/scripts/check-crumbs.cjs <目标工程根>
 
 硬 FAIL，exit≠0 即 FAIL。无需在 result 写决策（纯残留检查，非 advisory）。工程无 `<Crumbs>` → PASS 不报。
 
-### 4.16 Dropdown→DropDown 迁移正确性检查（硬 FAIL + advisory 必跑）
+### 4.15 Dropdown→DropDown 迁移正确性检查（硬 FAIL + advisory 必跑）
 
 > 对应 component-mapping.md Dropdown 行 + components/DropDown.md §4/§5/§8/§9/§10。antd Dropdown→eview DropDown 是「prop 重命名（menu/items→data）+ 字段重命名（key→value，label→text）+ 回调签名改（onClick({key})→onItemClick(item,event)）+ 不支持多级子菜单 + disabled 正确拼写（非 disable）」的高错迁移。**原 PopUpMenu 方案已废弃**（多级 children 下钻改用 DropDown 一级 + `label:true` 分组），本脚本做机器兜底——拦弱模型最常漏的 prop/字段残留、误当 Select、误用受控显隐、disable 拼错、trigger 数组等硬错误，外加 onClick 用法与 value=0 真假值判断两类待核项。
 
@@ -438,9 +419,9 @@ node <skill目录>/scripts/check-dropdown.cjs <目标工程根>
 
 硬 FAIL 项 exit≠0 即 FAIL；advisory 项 exit=0 但每个待核 `<DropDown>` 必须在 `.migration-result.json` 的 `dropdownReviews` 写明决策（如 `"已改 onClick→onItemClick"` 或 `"已改 if(!item.value)→item.value===undefined"`）。未逐条回应视同 FAIL。工程无 `<DropDown>` → PASS 不报。
 
-### 4.17 Select 系 options/data prop 名 + label→text 残留检查（硬 FAIL 必跑）
+### 4.16 Select 系 options/data prop 名 + label→text 残留检查（硬 FAIL 必跑）
 
-> 对应 component-mapping.md Select / MultipleSelect / InputSelect / SelectCard / CheckboxGroup / RadioGroup 行 + components/Select.md §2「选项结构」。eview-react 这些组件的选项项字段是 `{ text, value }`（不是 antd 的 `{ label, value }`），按 `text` 取显示文字——漏改 `label→text` 则下拉项文字空白。**选项 prop 名按组件分两组，不能串**：`Select`/`MultipleSelect`/`InputSelect` 用 `options`，`SelectCard`/`CheckboxGroup`/`RadioGroup` 用 `data`（两组项结构同为 `{text,value}` 但 prop 名不同）；LLM 易把"eview 用 data"套到 Select，或把 Select 的 options 套到 SelectCard——双向都守，与 §4.16 DropDown 的 `OPTIONS_PROP_RESIDUE`（DropDown 用 data，options= 残留）对称。prop 名与 `label→text` 重命名都发生在步骤 2（LLM 手工替换），本脚本做机器兜底。
+> 对应 component-mapping.md Select / MultipleSelect / InputSelect / SelectCard / CheckboxGroup / RadioGroup 行 + components/Select.md §2「选项结构」。eview-react 这些组件的选项项字段是 `{ text, value }`（不是 antd 的 `{ label, value }`），按 `text` 取显示文字——漏改 `label→text` 则下拉项文字空白。**选项 prop 名按组件分两组，不能串**：`Select`/`MultipleSelect`/`InputSelect` 用 `options`，`SelectCard`/`CheckboxGroup`/`RadioGroup` 用 `data`（两组项结构同为 `{text,value}` 但 prop 名不同）；LLM 易把"eview 用 data"套到 Select，或把 Select 的 options 套到 SelectCard——双向都守，与 §4.15 DropDown 的 `OPTIONS_PROP_RESIDUE`（DropDown 用 data，options= 残留）对称。prop 名与 `label→text` 重命名都发生在步骤 2（LLM 手工替换），本脚本做机器兜底。
 
 脚本 `scripts/check-select-options.cjs`，对每个 Select 系元素检查（全硬 FAIL）：
 
@@ -455,7 +436,7 @@ node <skill目录>/scripts/check-select-options.cjs <目标工程根>
 
 硬 FAIL，exit≠0 即 FAIL。无需在 result 写决策（纯残留检查，非 advisory）。工程无 Select 系组件 → PASS 不报。依赖 `@babel/parser`（skill 自带 vendor：`scripts/lib/vendor/node_modules/@babel/parser`，离线可用——目标工程 node_modules 优先，vendor 兜底；门禁不跑 npm install）。
 
-### 4.18 RangePicker JSX 残留检查（硬 FAIL 必跑）
+### 4.17 RangePicker JSX 残留检查（硬 FAIL 必跑）
 
 > 对应 component-mapping.md `DatePicker.RangePicker` / `RangePicker` 行 + components/DatePicker.md §范围选择 + components/TimePicker.md §反面示例。eview-react **没有 RangePicker 导出**——antd 的 `DatePicker.RangePicker` / `RangePicker` 必须转为 `<DatePicker range={...}>`（onChange 用 `target` 参数 `'from'`/`'to'` 收集起止，不要用 `onOkClick`），`TimePicker.RangePicker` 转为两个 `<TimePicker>` + 业务校验。步骤 2 LLM 常漏改（migrationPlan 里 RangePicker 信号埋在 DatePicker keyDiffs 子段，bare `import { RangePicker }` 甚至 unmatched 无信号），且步骤 3 此前无脚本拦——即使 import 已改成 `@/shared/DatePicker`，JSX 仍用 `.RangePicker` 成员或 `<RangePicker>` 标识符时 check-imports 不报。本脚本做机器兜底。
 
@@ -472,7 +453,7 @@ node <skill目录>/scripts/check-rangepicker.cjs <目标工程根>
 
 硬 FAIL，exit≠0 即 FAIL。无需在 result 写决策（纯残留检查，非 advisory）。工程无 RangePicker JSX → PASS 不报。依赖 `@babel/parser`（同其他 AST check）。
 
-### 4.19 .js/.ts 承载 JSX 检查（必跑，硬 FAIL + --fix 兜底）
+### 4.18 .js/.ts 承载 JSX 检查（必跑，硬 FAIL + --fix 兜底）
 
 > 对应 SKILL.md 硬约束 #14。Vite/esbuild 默认不对 `.js`/`.ts` 启用 JSX loader——`.js`/`.ts` 文件含 JSX 语法时项目启动报错。`match-icons.cjs` 的 `renameJsxFiles` 只覆盖 icon 步骤自己的 `<IconPlusIc` 改写、且只扫 `src/`；本脚本是项目级、来源无关的兜底网——icon 步骤漏的、步骤 2 组件替换 / LLM 手改注入 JSX 的、mock 数据在 `src/` 外的，统一拦。
 
@@ -489,7 +470,7 @@ node <skill目录>/scripts/check-jsx-extension.cjs <目标工程根> --fix     #
 
 硬 FAIL，exit≠0 即 FAIL。无需在 result 写决策（纯工具链约束，非 advisory）。工程无 `.js`/`.ts` 承载 JSX → PASS 不报。依赖 `@babel/parser`（同其他 AST check）。
 
-### 4.20 Checkbox.Group / Radio.Group 残留检查（硬 FAIL 必跑）
+### 4.19 Checkbox.Group / Radio.Group 残留检查（硬 FAIL 必跑）
 
 > 对应 component-mapping.md Checkbox.Group / Radio/Radio.Group 行。eview-react 的 CheckboxGroup / RadioGroup 是独立组件（`@nce/eview-react/CheckboxGroup`、`@nce/eview-react/RadioGroup` **默认导入**，⚠️ 禁止 `import { RadioGroup } from '@nce/eview-react/Radio'`），antd 的 `<Checkbox.Group>` / `<Radio.Group>` 成员访问形态必须转换。步骤 2 LLM 常漏转 .Group——`extract-umd.cjs` 此前只扫 `import { Checkbox }`、.Group 用法丢失、migrationPlan 把 .Group 当普通 Checkbox/Radio（根因已由 extract-umd 补扫 `<Checkbox.Group>`/`<Radio.Group>` JSX + build-migration-plan 完整 pattern 匹配修复）；步骤 2 后续手改仍可能回归，本脚本做机器兜底。
 
@@ -507,7 +488,7 @@ node <skill目录>/scripts/check-group-jsx.cjs <目标工程根>
 
 硬 FAIL，exit≠0 即 FAIL。无需在 result 写决策（纯残留检查，非 advisory）。工程无 .Group 残留 → PASS 不报。依赖 `@babel/parser`（同其他 AST check）。
 
-### 4.21 DivMessage type 枚举 + 命令式 message 残留检查（硬 FAIL 必跑）
+### 4.20 DivMessage type 枚举 + 命令式 message 残留检查（硬 FAIL 必跑）
 
 > 对应 component-mapping.md message 行 + components/DivMessage.md §2.5。antd `message.*()` 命令式 → eview-react 渲染式 `<DivMessage display type=...>`（外层 `position:fixed`+居中定位复刻 antd 顶部浮层）。DivMessage type 枚举仅 `default/success/error/warn`，**无 `info`/`warning`**：`message.info()`→`type="default"`（**不是 info**）、`message.warning()`/`message.warn()`→`type="warn"`（**不是 warning**）、`message.success()`→`success`、`message.error()`→`error`、`message.loading()`→`default`+`enableDisposeTimeOut={false}`（或用 `Loading`）。步骤 2 LLM 常犯两类错——① 臆造 `type="info"`；② 漏转命令式 `message.xxx()` 调用（应改为 `setNotice`+`<DivMessage>`）。本脚本做机器兜底。
 
@@ -522,7 +503,7 @@ node <skill目录>/scripts/check-divmessage.cjs <目标工程根>
 
 硬 FAIL，exit≠0 即 FAIL。无需在 result 写决策（纯残留检查，非 advisory）。工程无 DivMessage/message → PASS 不报。依赖 `@babel/parser`（同其他 AST check）。
 
-### 4.22 Select 系形态错配检查（硬 FAIL 必跑）
+### 4.21 Select 系形态错配检查（硬 FAIL 必跑）
 
 > 对应 component-mapping.md Select / Select showSearch / Select mode="multiple" / Select mode="tags" / AutoComplete 行 + components/Select.md §1 / InputSelect.md / MultipleSelect.md。eview Select **不支持搜索**（无 showSearch/searchable）：可过滤单选用 InputSelect onlySelect、多选用 MultipleSelect。步骤 2 LLM 最易错：① `Select showSearch` 误转 eview Select（残留 `showSearch`/`placeholder`，应转 InputSelect onlySelect+placeholder）；② `Select mode="multiple"` 误转 Select（残留 `mode`）；③ placeholder/defaultLabel 跨组件用错（Select 用 `defaultLabel`，InputSelect/MultipleSelect 用 `placeholder`）。本脚本做形态错配机器兜底——检测 eview Select 系组件身上"不该出现的 prop"。
 
@@ -542,7 +523,7 @@ node <skill目录>/scripts/check-select-form.cjs <目标工程根>
 
 硬 FAIL，exit≠0 即 FAIL。无需在 result 写决策（纯残留检查，非 advisory）。工程无 Select 系 → PASS 不报。依赖 `@babel/parser`（同其他 AST check）。
 
-### 4.23 DatePicker format + range type + antd prop 残留检查（硬 FAIL + advisory 必跑）
+### 4.22 DatePicker format + range type + antd prop 残留检查（硬 FAIL + advisory 必跑）
 
 > 对应 component-mapping.md DatePicker / DatePicker.RangePicker / RangePicker 行 + components/DatePicker.md §2（format 映射规则 + antd prop 映射差异）。本脚本拦三类 LLM 常见误改：
 > ① **format 逐 token 转换**——eview-react DatePicker 的 `format` 只接受按 type 固定的几种模式（`yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss` / `yyyy-MM-dd HH:mm` / `yyyy-MM` / `yyyy-QQ` / `yyyy` / `yyyy-wo`），不支持 antd/dayjs 任意 token；LLM 把 dayjs format 逐字符转换（如 `M/D`→`M/d`、`YYYY-MM-DD`→`yyyy-mm-dd`）产出的既非 antd 原值也非 eview 合法模式，组件异常。正确做法：按 type 整体替换为 eview 固定模式（见 DatePicker.md §2 映射表）。
@@ -558,7 +539,7 @@ node <skill目录>/scripts/check-select-form.cjs <目标工程根>
 4. `RANGE_TYPE_DYNAMIC` — `<DatePicker range={...} type={动态}>`：type 动态表达式，静态无法判定是否 date/datetime——advisory
 5. `ANTD_PROP_RESIDUE` — `<DatePicker>` 上残留 antd-only prop（`disabledDate`/`ranges`/`allowClear`/`open`/`onOpenChange`/`disabledTime`/`status`/`variant`/`cellRender`/`separator`/`inputReadOnly`/`placement`/`suffixIcon`/`onOk` 等）——advisory，按 DatePicker.md §2 antd prop 映射差异表逐条确认处理（丢弃 / 重命名 / 改 `dateRange`）
 
-> 注：跳过 `src/shared/`（包壳实现，非业务代码，同 check-imports 惯例）。无 `format` 属性的 `<DatePicker>` 跳过 format 检查（用组件默认 `yyyy-MM-dd`，合法）；无 `type` 属性的 range 形态跳过 type 检查（默认 date，range 合法）。`range` 含 boolean shorthand（`<DatePicker range>`）与 `range={...}` 两种均识别。spread `{...props}` 跳过（静态无法判定，同其他 check 惯例）。`<RangePicker>` JSX 残留由 check-rangepicker.cjs（§4.18）拦，本脚本只管已改 `<DatePicker>` 的 format 值 + range type + antd prop 残留。
+> 注：跳过 `src/shared/`（包壳实现，非业务代码，同 check-imports 惯例）。无 `format` 属性的 `<DatePicker>` 跳过 format 检查（用组件默认 `yyyy-MM-dd`，合法）；无 `type` 属性的 range 形态跳过 type 检查（默认 date，range 合法）。`range` 含 boolean shorthand（`<DatePicker range>`）与 `range={...}` 两种均识别。spread `{...props}` 跳过（静态无法判定，同其他 check 惯例）。`<RangePicker>` JSX 残留由 check-rangepicker.cjs（§4.17）拦，本脚本只管已改 `<DatePicker>` 的 format 值 + range type + antd prop 残留。
 
 ```bash
 node <skill目录>/scripts/check-datepicker-format.cjs <目标工程根>
@@ -566,7 +547,7 @@ node <skill目录>/scripts/check-datepicker-format.cjs <目标工程根>
 
 FORMAT_INVALID / RANGE_TYPE_INVALID 硬 FAIL，exit≠0 即 FAIL；FORMAT_DYNAMIC / RANGE_TYPE_DYNAMIC / ANTD_PROP_RESIDUE advisory，exit=0 但需把人工复核结论写进 result 的 `datePickerFormatReviews`。工程无 `<DatePicker>` → PASS 不报。依赖 `@babel/parser`（同其他 AST check）。
 
-### 4.24 常见报错对照
+### 4.23 常见报错对照
 
 | 报错 | 原因 | 修复 |
 |------|------|------|
@@ -577,11 +558,11 @@ FORMAT_INVALID / RANGE_TYPE_INVALID 硬 FAIL，exit≠0 即 FAIL；FORMAT_DYNAMI
 | `MISSING_TRANSLATION: Missing message "gateway" for locale "zh"`（消息 id 是短代码如 "gateway"/"shanghai"） | Table 列 `render` 用 `t(value, value)` 但 `data.js` 里 value 是短代码、i18n key 带前缀 | 在 render 里补命名空间前缀：`t("deviceType." + value, value)`；详见 §3.5 |
 | `undefined is not a function` | ref 还没挂载就调方法 | 检查 `?.` 可选链 + 组件是否已渲染 |
 
-### 4.25 验证
+### 4.24 验证
 
 跑验证脚本，把结果写入 `<目标工程根>/.migration-result.json`。
 
-> **二十二个脚本均为机器兜底，对抗 AI 在长任务中遗忘 skill 硬约束**。导入路径/图表 option/Provider/token 值漂移/dark-mode 双轨/Accordion expand 语义反转+字段残留/Crumbs items+separator+字段残留/Dropdown menu-items-options 残留+字段 key-label-children 残留+disable 拼错+trigger 数组/placement/open/value/onChange 残留/**Select 系 options/data label→text 残留**/**RangePicker JSX 残留**/**Checkbox.Group/Radio.Group 残留**/**DivMessage 非法 type + 命令式 message 残留**/**Select 系形态错配（check-select-form）**/**.js/.ts 承载 JSX（check-jsx-extension）**/**DatePicker format 非固定模式（check-datepicker-format，FORMAT_INVALID 硬 FAIL）**是硬约束，脚本 exit≠0 即 FAIL；i18n-keys/table-defaults/steps-defaults/messagedialog-defaults/accordion/dropdown/css/token/props-preserved/datepicker-format（FORMAT_DYNAMIC/RANGE_TYPE_DYNAMIC/ANTD_PROP_RESIDUE）advisory 项 exit=0 但需把人工核对结论写进 result 的对应字段，未逐条回应视同 FAIL。**`check-icon-names.cjs`（§4.13）为方案 C 专属条件跑，不在无条件必跑之列**——见下方「方案 C 专属加跑」。
+> **二十二个脚本均为机器兜底，对抗 AI 在长任务中遗忘 skill 硬约束**。导入路径/图表 option/Provider/token 值漂移/dark-mode 双轨/Accordion expand 语义反转+字段残留/Crumbs items+separator+字段残留/Dropdown menu-items-options 残留+字段 key-label-children 残留+disable 拼错+trigger 数组/placement/open/value/onChange 残留/**Select 系 options/data label→text 残留**/**RangePicker JSX 残留**/**Checkbox.Group/Radio.Group 残留**/**DivMessage 非法 type + 命令式 message 残留**/**Select 系形态错配（check-select-form）**/**残留 `<IconPlus name>` 未转 + 丢 handler props + 条件式漏包 `{}`（check-icon-plus）**/**.js/.ts 承载 JSX（check-jsx-extension）**/**DatePicker format 非固定模式（check-datepicker-format，FORMAT_INVALID 硬 FAIL）**是硬约束，脚本 exit≠0 即 FAIL；i18n-keys/table-defaults/steps-defaults/messagedialog-defaults/accordion/dropdown/css/token/props-preserved/datepicker-format（FORMAT_DYNAMIC/RANGE_TYPE_DYNAMIC/ANTD_PROP_RESIDUE）advisory 项 exit=0 但需把人工核对结论写进 result 的对应字段，未逐条回应视同 FAIL。
 
 **验证步骤**（全部必跑，按序）：
 1. 相对导入检查**跳过**（见 §4.1）
@@ -596,23 +577,19 @@ FORMAT_INVALID / RANGE_TYPE_INVALID 硬 FAIL，exit≠0 即 FAIL；FORMAT_DYNAMI
 10. 跑 `node <skill目录>/scripts/check-steps-defaults.cjs <目标工程根>`（§4.10，advisory，逐条回应写入 `stepsReviews`）
 11. 跑 `node <skill目录>/scripts/check-dark-mode.cjs <目标工程根>`（§4.11，**硬 FAIL**，exit≠0 即 FAIL）
 12. 跑 `node <skill目录>/scripts/check-messagedialog-defaults.cjs <目标工程根>`（§4.12，advisory，逐条回应写入 `messageDialogReviews`）
-13. 跑 `node <skill目录>/scripts/check-accordion.cjs <目标工程根>`（§4.14，硬 FAIL + advisory，advisory 项逐条回应写入 `accordionReviews`）
-14. 跑 `node <skill目录>/scripts/check-crumbs.cjs <目标工程根>`（§4.15，**硬 FAIL**，exit≠0 即 FAIL）
-15. 跑 `node <skill目录>/scripts/check-dropdown.cjs <目标工程根>`（§4.16，硬 FAIL + advisory，advisory 项逐条回应写入 `dropdownReviews`）
-16. 跑 `node <skill目录>/scripts/check-select-options.cjs <目标工程根>`（§4.17，**硬 FAIL**，exit≠0 即 FAIL——Select 系选项 prop 名串组件（`Select`/`MultipleSelect`/`InputSelect` 残留 `data=`、`SelectCard`/`CheckboxGroup`/`RadioGroup` 残留 `options=`）+ options/data 项 label→text 残留，AST 扫描覆盖 `.map`/`Array.from`/spread/shorthand/计算键等动态形态）
-17. 跑 `node <skill目录>/scripts/check-rangepicker.cjs <目标工程根>`（§4.18，**硬 FAIL**，exit≠0 即 FAIL——`<DatePicker.RangePicker>`/`<RangePicker>`/`<TimePicker.RangePicker>` JSX 残留，eview-react 无 RangePicker 导出）
-18. 跑 `node <skill目录>/scripts/check-group-jsx.cjs <目标工程根>`（§4.20，**硬 FAIL**，exit≠0 即 FAIL——`<Checkbox.Group>`/`<Radio.Group>` JSX + 成员访问残留，eview-react 用独立组件 CheckboxGroup/RadioGroup）
-19. 跑 `node <skill目录>/scripts/check-divmessage.cjs <目标工程根>`（§4.21，**硬 FAIL**，exit≠0 即 FAIL——DivMessage type 非 {default/success/error/warn} 枚举 + 残留命令式 `message.xxx()` 调用）
-20. 跑 `node <skill目录>/scripts/check-select-form.cjs <目标工程根>`（§4.22，**硬 FAIL**，exit≠0 即 FAIL——Select 系形态错配：`<Select>` 残留 showSearch/mode/onlySelect/searchable/placeholder、`<InputSelect>` 残留 defaultLabel、`<MultipleSelect>` 残留 defaultLabel/mode/showSearch）
-21. 跑 `node <skill目录>/scripts/check-icon-shim.cjs <目标工程根> --strict`（**硬 FAIL**，B/C 都跑——UNJUSTIFIED 闭集误留 / STALE-SHIM-IMPORT / UNCONVERTED-ICON-SOURCE 数据源半改 / PROP_DROPPED_ON_ICON_REWRITE 丢 handler props / TERNARY_WRAP_LOST 条件式漏包 `{}` 任一，见 [Icon.md](components/Icon.md) 步 7 + §3.0）。**与阶段 2 §3.0 步 7 同闸门、幂等**——stage 3 重测兜底防阶段 2 后续 LLM 临场手改图标站点引入回归（正是 TERNARY_WRAP_LOST 要防的"偶尔丢 `{}`"类），并让 `.migration-result.json` 的 `icon-shim` 键权威实测（非沿用阶段 2 旧结果）。复用阶段 2 步 7 生成的 `.icon-shim-justified.json`（无残留 `<Icon>` shim 站点则不需该文件、0 处直接 PASS）。`PROP_DROPPED`/`TERNARY_WRAP_LOST` 的非 handler props（title/aria-*/role/tabIndex）与箭头函数 handler 是已知盲区，须人工复核（residual 手改 / Button 外壳剥离站点在 `confirmedSiteRepairs` 逐条回应）。
-22. 跑 `node <skill目录>/scripts/check-jsx-extension.cjs <目标工程根>`（§4.19，**硬 FAIL**，exit≠0 即 FAIL——`.js`/`.ts` 文件承载 JSX，Vite 不对 `.js`/`.ts` 启用 JSX loader 项目启动报错；拦 icon 步骤 / 步骤 2 组件替换 / LLM 手改向 `.js`/`.ts` 注入 JSX 漏改扩展名。命中可跑 `--fix` 自动 `.js→.jsx` / `.ts→.tsx` + 修引用后重跑）
-23. 跑 `node <skill目录>/scripts/check-datepicker-format.cjs <目标工程根>`（§4.23，硬 FAIL + advisory——① `<DatePicker format=...>` 字面量 format 非 eview 固定模式（`yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss` / `yyyy-MM-dd HH:mm` / `yyyy-MM` / `yyyy-QQ` / `yyyy` / `yyyy-wo`）硬 FAIL（FORMAT_INVALID），拦 LLM 把 antd dayjs token 逐字符转换如 `M/D`→`M/d`；② `<DatePicker range={...} type="month|quarter|year|week">` range 模式用了不支持的 type 硬 FAIL（RANGE_TYPE_INVALID，range 只支持 type=date/datetime，antd RangePicker 是单独组件而 eview 用 range prop）；③ `<DatePicker>` 残留 antd-only prop（`disabledDate`/`ranges`/`allowClear`/`status`/`cellRender`/`separator`/`inputReadOnly`/`placement` 等）advisory（ANTD_PROP_RESIDUE）；动态 format / 动态 type / antd prop 残留 advisory 逐条回应写入 `datePickerFormatReviews`；onChange 换序与 value 类型（dayjs→Date）难静态判，须人工保证）
+13. 跑 `node <skill目录>/scripts/check-accordion.cjs <目标工程根>`（§4.13，硬 FAIL + advisory，advisory 项逐条回应写入 `accordionReviews`）
+14. 跑 `node <skill目录>/scripts/check-crumbs.cjs <目标工程根>`（§4.14，**硬 FAIL**，exit≠0 即 FAIL）
+15. 跑 `node <skill目录>/scripts/check-dropdown.cjs <目标工程根>`（§4.15，硬 FAIL + advisory，advisory 项逐条回应写入 `dropdownReviews`）
+16. 跑 `node <skill目录>/scripts/check-select-options.cjs <目标工程根>`（§4.16，**硬 FAIL**，exit≠0 即 FAIL——Select 系选项 prop 名串组件（`Select`/`MultipleSelect`/`InputSelect` 残留 `data=`、`SelectCard`/`CheckboxGroup`/`RadioGroup` 残留 `options=`）+ options/data 项 label→text 残留，AST 扫描覆盖 `.map`/`Array.from`/spread/shorthand/计算键等动态形态）
+17. 跑 `node <skill目录>/scripts/check-rangepicker.cjs <目标工程根>`（§4.17，**硬 FAIL**，exit≠0 即 FAIL——`<DatePicker.RangePicker>`/`<RangePicker>`/`<TimePicker.RangePicker>` JSX 残留，eview-react 无 RangePicker 导出）
+18. 跑 `node <skill目录>/scripts/check-group-jsx.cjs <目标工程根>`（§4.19，**硬 FAIL**，exit≠0 即 FAIL——`<Checkbox.Group>`/`<Radio.Group>` JSX + 成员访问残留，eview-react 用独立组件 CheckboxGroup/RadioGroup）
+19. 跑 `node <skill目录>/scripts/check-divmessage.cjs <目标工程根>`（§4.20，**硬 FAIL**，exit≠0 即 FAIL——DivMessage type 非 {default/success/error/warn} 枚举 + 残留命令式 `message.xxx()` 调用）
+20. 跑 `node <skill目录>/scripts/check-select-form.cjs <目标工程根>`（§4.21，**硬 FAIL**，exit≠0 即 FAIL——Select 系形态错配：`<Select>` 残留 showSearch/mode/onlySelect/searchable/placeholder、`<InputSelect>` 残留 defaultLabel、`<MultipleSelect>` 残留 defaultLabel/mode/showSearch）
+21. 跑 `node <skill目录>/scripts/check-icon-plus.cjs <目标工程根>`（**硬 FAIL**——残留 `<IconPlus name>` 未转 / PROP_DROPPED_ON_ICON_REWRITE 丢 handler props / TERNARY_WRAP_LOST 条件式漏包 `{}` 任一，见 [Icon.md](components/Icon.md) 收尾 + §3.0）。**与阶段 2 §3.0 收尾同闸门、幂等**——stage 3 重测兜底防阶段 2 后续 LLM 临场手改图标站点引入回归（正是 TERNARY_WRAP_LOST 要防的"偶尔丢 `{}`"类），并让 `.migration-result.json` 的 `icon-plus` 键权威实测（非沿用阶段 2 旧结果）。`PROP_DROPPED`/`TERNARY_WRAP_LOST` 的非 handler props（title/aria-*/role/tabIndex）与箭头函数 handler 是已知盲区，须人工复核（residual 手改 / Button 外壳剥离站点在 `confirmedSiteRepairs` 逐条回应）。
+22. 跑 `node <skill目录>/scripts/check-jsx-extension.cjs <目标工程根>`（§4.18，**硬 FAIL**，exit≠0 即 FAIL——`.js`/`.ts` 文件承载 JSX，Vite 不对 `.js`/`.ts` 启用 JSX loader 项目启动报错；拦 icon 步骤 / 步骤 2 组件替换 / LLM 手改向 `.js`/`.ts` 注入 JSX 漏改扩展名。命中可跑 `--fix` 自动 `.js→.jsx` / `.ts→.tsx` + 修引用后重跑）
+23. 跑 `node <skill目录>/scripts/check-datepicker-format.cjs <目标工程根>`（§4.22，硬 FAIL + advisory——① `<DatePicker format=...>` 字面量 format 非 eview 固定模式（`yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss` / `yyyy-MM-dd HH:mm` / `yyyy-MM` / `yyyy-QQ` / `yyyy` / `yyyy-wo`）硬 FAIL（FORMAT_INVALID），拦 LLM 把 antd dayjs token 逐字符转换如 `M/D`→`M/d`；② `<DatePicker range={...} type="month|quarter|year|week">` range 模式用了不支持的 type 硬 FAIL（RANGE_TYPE_INVALID，range 只支持 type=date/datetime，antd RangePicker 是单独组件而 eview 用 range prop）；③ `<DatePicker>` 残留 antd-only prop（`disabledDate`/`ranges`/`allowClear`/`status`/`cellRender`/`separator`/`inputReadOnly`/`placement` 等）advisory（ANTD_PROP_RESIDUE）；动态 format / 动态 type / antd prop 残留 advisory 逐条回应写入 `datePickerFormatReviews`；onChange 换序与 value 类型（dayjs→Date）难静态判，须人工保证）
 
-> **不跑 npm install**：本门禁为纯静态检查（AST 扫描依赖的 `@babel/parser` 由 skill 自带 vendor 提供，见 §4.17 依赖说明），目标工程有无 node_modules 都能跑。`npm install` / dev server 运行时验证不在范围内，由用户环境自理。
-
-**方案 C 专属加跑**（项目级图标方案为 C / 外网 octo 不可达时，**在步骤 21（check-icon-shim）之后**加跑）：
-- 跑 `node <skill目录>/scripts/check-icon-names.cjs <目标工程根>`（§4.13，**硬 FAIL**，exit≠0 即 FAIL——拦 LLM residual 臆造的非 catalog 实有 IconPlusIc* 名）。
-- **方案 B（内网）项目不跑此闸门**：其图标名真值是在线 `getIconInfo` 接口（实包），非离线 catalog 快照，跑会误报实包有而快照无的名。方案 A 产物无 `IconPlusIc*` 名，跑了亦 no-op。
+> **不跑 npm install**：本门禁为纯静态检查（AST 扫描依赖的 `@babel/parser` 由 skill 自带 vendor 提供，见 §4.16 依赖说明），目标工程有无 node_modules 都能跑。`npm install` / dev server 运行时验证不在范围内，由用户环境自理。
 
 **结果文件**：把结果写入 `<目标工程根>/.migration-result.json`（覆盖写），JSON 结构：
 
@@ -642,7 +619,7 @@ FORMAT_INVALID / RANGE_TYPE_INVALID 硬 FAIL，exit≠0 即 FAIL；FORMAT_DYNAMI
     "group-jsx": "PASS/FAIL",
     "divmessage": "PASS/FAIL",
     "select-form": "PASS/FAIL",
-    "icon-shim": "PASS/FAIL",
+    "icon-plus": "PASS/FAIL",
     "jsx-extension": "PASS/FAIL",
     "datepicker-format": "PASS/FAIL/ADVISORY"
   },
@@ -690,7 +667,7 @@ FORMAT_INVALID / RANGE_TYPE_INVALID 硬 FAIL，exit≠0 即 FAIL；FORMAT_DYNAMI
 - 所有验收项全过 → status="PASS"，failures=[]
 - 任一不过 → status="FAIL"，failures 逐条写清具体失败点
 - 门禁为纯静态检查（不跑 `npm install`，目标工程有无 node_modules 均可）；运行时表现（DatePicker 中文、Portal MISSING_TRANSLATION 等）不在门禁内，需要时由用户在可联网环境实测
-- `icon-shim` **硬 FAIL**（**两处跑** `check-icon-shim.cjs --strict`：阶段 2 §3.0 步 7 residual 复核 + 阶段 3 步 18 兜底重测）：exit≠0 → status="FAIL"。阶段 3 重测为权威值（防阶段 2 后续手改引入回归、非沿用旧结果）。5 项拦截项 + 非 handler props 盲区见步 18；**每处 residual 手改 / Button 外壳剥离站点须在 `confirmedSiteRepairs` 写明 props 复核决策**（闭集自动改写站点经 passthrough 已保留，无需记录），未逐条回应 → FAIL
+- `icon-plus` **硬 FAIL**（**两处跑** `check-icon-plus.cjs`：阶段 2 §3.0 收尾 residual 复核 + 阶段 3 步 21 兜底重测）：exit≠0 → status="FAIL"。阶段 3 重测为权威值（防阶段 2 后续手改引入回归、非沿用旧结果）。拦截项（残留 `<IconPlus name>` / PROP_DROPPED 丢 handler / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色）+ 非 handler props 盲区见步 21；**每处 residual 手改 / Button 外壳剥离站点须在 `confirmedSiteRepairs` 写明 props 复核决策**（闭集自动改写站点经 passthrough 已保留，无需记录），未逐条回应 → FAIL
 - `table-defaults` advisory：脚本 exit=0 但有待核项时，**每个待核 `<Table>` 必须在 `tableDefaultReviews` 写明决策**；未逐条回应 → FAIL
 - `steps-defaults` advisory：脚本 exit=0 但有待核项时，**每个待核 `<Steps>` 必须在 `stepsReviews` 写明决策**；未逐条回应 → FAIL
 - `messagedialog-defaults` advisory：脚本 exit=0 但有待核项时，**每个待核 `<MessageDialog>` 必须在 `messageDialogReviews` 写明决策**；未逐条回应 → FAIL

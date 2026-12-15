@@ -169,7 +169,7 @@ function main() {
   if (!fix) {
     console.log('\n修复：node <skill目录>/scripts/check-jsx-extension.cjs <工程根> --fix');
     console.log('  （自动 .js→.jsx / .ts→.tsx + 工程级修引用方显式扩展名 import）；或手动改扩展名 + 修引用。');
-    console.log('  规则见 SKILL.md 硬约束 #14 + migration-workflow.md §4.19。');
+    console.log('  规则见 SKILL.md 硬约束 #14 + migration-workflow.md §4.18。');
     console.log('\n结论: FAIL — .js/.ts 文件承载 JSX，必须改扩展名为 .jsx/.tsx 并修引用后重跑。');
     process.exit(1);
   }

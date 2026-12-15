@@ -4,7 +4,7 @@
 // 替代手动 cp -r + 手改两个字段，跨平台可用（不依赖 Unix cp）。
 //
 // scaffold 形态：@nce/eview-react 依赖 + aui3_1/aui3_1_dark CSS + 18 个 src/shared 包壳组件
-// （Select/TextField/... 转发 @nce/eview-react）+ Icon shim + HarmonyOS 字体 + 四层 token CSS 占位。
+// （Select/TextField/... 转发 @nce/eview-react）+ Icon (CSS-mask SVG) + HarmonyOS 字体 + 四层 token CSS 占位。
 //
 // 用法：
 //   node init-scaffold.cjs <目标工程根> [项目名] [标题] [--force] [--upgrade]

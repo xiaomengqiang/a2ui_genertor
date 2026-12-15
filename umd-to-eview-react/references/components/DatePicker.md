@@ -70,7 +70,7 @@ eview-react 的 `format` 与 antd（dayjs）**完全不同**——它不是 toke
 <DatePicker type="datetime" format="yyyy-MM-dd HH:mm" timeEmbedded value={v} onChange={(s, d) => d && setV(d)} />
 ```
 
-> **机器验证**：步骤 3 `check-datepicker-format.cjs` 同时拦两类——① `<DatePicker format=...>` 字面量 format 非 eview 固定模式（FORMAT_INVALID 硬 FAIL）；② `<DatePicker range={...} type="month|quarter|year|week">` range 模式用了不支持的 type（RANGE_TYPE_INVALID 硬 FAIL）。见 [migration-workflow.md](../migration-workflow.md) §4.23。
+> **机器验证**：步骤 3 `check-datepicker-format.cjs` 同时拦两类——① `<DatePicker format=...>` 字面量 format 非 eview 固定模式（FORMAT_INVALID 硬 FAIL）；② `<DatePicker range={...} type="month|quarter|year|week">` range 模式用了不支持的 type（RANGE_TYPE_INVALID 硬 FAIL）。见 [migration-workflow.md](../migration-workflow.md) §4.22。
 
 ### antd prop 映射差异（onChange 换序 / value 类型 / 无对等 prop）
 

@@ -1,0 +1,379 @@
+#!/usr/bin/env node
+/**
+ * check-icon-plus.cjs — IconPlus 转换残留 + 改写回归硬闸（任一违规 exit 1）
+ *
+ * 源项目图标分两类：
+ *   - SVG（lucide）：<Icon src="./public/uploads/icons/{name}.svg" /> —— 原样搬入，**合法件，不报**。
+ *   - IconPlus：<IconPlus name="ic_..." /> —— 须转 @hui/icon-plus 静态 import（match-icons.cjs --apply）。
+ *
+ * 跑完 match-icons.cjs --apply + residual 手工处理后，本闸校验 converted src/：
+ *
+ * 1. RESIDUAL_ICONPLUS：扫残留 <IconPlus name=.../> 站点（未转静态 import = 硬 FAIL）。
+ *    残留站点 = match-icons 未追到源的 untraced / LLM 未手工处理的真 OPEN / 漏改——一律 FAIL。
+ *    <Icon src=.../>（SVG lucide）不报（合法搬入件）；src/shared/Icon/ 自身排除。
+ *
+ * 2. PROP_DROPPED_ON_ICON_REWRITE：对应 Icon.md「⚠️ 硬约束：改写 <IconPlus> 调用点必须保留原 DOM/交互 props」。
+ *    闭集自动改写站点（match-icons.cjs --apply）经 collectPassthroughProps + buildReplacement 已原样透传
+ *    onClick/title/aria-* /style/className 等 props。故闭集站点不丢 props；本扫描兜底拦的是 **residual 跨边界
+ *    手改站点** LLM 漏搬 props（实测回归主因：主题切换 <IconPlus onClick={toggleDark}/> 手改漏 onClick →
+ *    toggleDark 成死变量 → 暗色三轨永不翻转）。
+ *    数据来源：读 .umd-conversion.json 的 iconPlusCallSites.interactiveProps（由 extract-umd.cjs 扫源
+ *    <IconPlus name> 调用点记录）。提取源调用点携带的关键事件 handler 值签名（如 onClick={toggleDark}
+ *    的值 "toggleDark"），在产物 src/ 扫所有 <IconPlusIc*> 站点核对该值签名是否保留。源有 handler 值但产物
+ *    所有 IconPlusIc 站点都无 → 报 PROP_DROPPED。
+ *    覆盖范围：仅核 HANDLER_PROPS（onClick、onMouse*、onKey*、onFocus、onBlur、onTouch*、onPress）的
+ *    标识符/成员表达式值签名；非 handler props 与箭头函数 handler 为已知盲区不报，须人工复核。
+ *
+ * 3. TERNARY_WRAP_LOST：对应 Icon.md「<IconPlus name={X}/> 改写的 {} 上下文规则」。LLM residual 手改的
+ *    任意条件式图标站点（扁平三元 / 链式嵌套三元 / && 条件 / 跨边界追源条件）在 JSX 子节点位须整体包一层 {}
+ *    （{cond ? <IconPlusIc…/> : <IconPlusIc…/>}，非"每分支各包"）。脚本自动路径由 match-icons.cjs 的
+ *    wrapIfNeeded 确定性加 {}；本扫描兜底拦 residual 手改漏加外层 {}。
+ *
+ * 4. ICONCOLOR_STRING：对应 Icon.md prop 映射「color→iconColor 恒为数组」。icon+ 组件的 iconColor 接收
+ *    **颜色数组**（['#0067D1'] / ['currentcolor']），禁写字符串（"#0067D1" / "currentcolor"）。match-icons.cjs
+ *    --apply 恒输出数组；本扫描兜底拦 residual 手改 / LLM 按旧文档惯性写成字符串（实测回归：彩色图标
+ *    iconColor="#0067D1" 运行时不生效）。报 <IconPlusIc*> 上 iconColor="..." / iconColor='...'（非 {} 数组）。
+ *
+ * 用法：
+ *   node check-icon-plus.cjs <目标工程根>     # 扫描 + 报告；任一违规 exit 1
+ *
+ * 说明：
+ * - 只递归扫描 <目标工程根>/src/ 下 .js/.jsx/.ts/.tsx；纯静态正则，不执行代码。
+ * - 残留 <IconPlus name> 即 FAIL。
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const EXTS = new Set(['.js', '.jsx', '.ts', '.tsx']);
+
+function walk(dir, out) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch (e) {
+    return out;
+  }
+  for (const ent of entries) {
+    if (ent.name === 'node_modules' || ent.name.startsWith('.')) continue;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walk(full, out);
+    else if (EXTS.has(path.extname(ent.name))) out.push(full);
+  }
+  return out;
+}
+
+function lineOfOffset(text, offset) {
+  let line = 1;
+  for (let i = 0; i < offset && i < text.length; i++) {
+    if (text.charCodeAt(i) === 10) line++;
+  }
+  return line;
+}
+
+function rel(p) {
+  return p.replace(/\\/g, '/');
+}
+
+// 判 text[pos]（'>'）是否为 JSX 开标签闭合（如 <div>、<Comp className="x">），而非比较运算符 >。
+function isJsxCloseGt(text, pos) {
+  let k = pos - 1;
+  while (k >= 0 && /\s/.test(text[k])) k--;
+  if (k < 0) return false;
+  while (k >= 0) {
+    const ch = text[k];
+    if (ch === '<') return true;
+    if (ch === '>' || ch === ';' || ch === '{' || ch === '}' || ch === ')' || ch === ']') return false;
+    k--;
+  }
+  return false;
+}
+
+// 扫残留 <IconPlus name=.../> 站点（未转静态 import = 硬 FAIL）。
+// <IconPlus\b 匹配 <IconPlus name=...>（源在线组件），不匹配 <IconPlusIc*>（已转静态 import，'s'后是'I'非边界）。
+// 返回 [{ offset, tag, file, line, nameExpr }]。
+function scanResidualIconPlus(text) {
+  const sites = [];
+  const re = /<IconPlus\b[\s\S]*?(?:\/>|<\/IconPlus>)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const tag = m[0];
+    // name="lit" 字面量
+    const lit = tag.match(/\bname\s*=\s*["']([^"']*)["']/);
+    let nameExpr = null;
+    if (lit) {
+      nameExpr = `"${lit[1]}"`;
+    } else {
+      // name={...} 表达式（平衡花括号）
+      const br = tag.match(/\bname\s*=\s*\{/);
+      if (br) {
+        const start = br.index + br[0].length;
+        let depth = 1;
+        let i = start;
+        for (; i < tag.length; i++) {
+          if (tag.charCodeAt(i) === 123) depth++;
+          else if (tag.charCodeAt(i) === 125) {
+            depth--;
+            if (depth === 0) break;
+          }
+        }
+        nameExpr = tag.slice(start, i).trim();
+      }
+    }
+    sites.push({ offset: m.index, tag, nameExpr });
+  }
+  return sites;
+}
+
+function parseArgs(argv) {
+  const opts = { targetRoot: null };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '-h' || a === '--help') {
+      console.error(`用法: node check-icon-plus.cjs <目标工程根>\n  扫残留 <IconPlus name> 站点 + 图标改写 props 丢失 + 条件式漏包 {} + iconColor 字符串；任一违规 exit 1`);
+      process.exit(0);
+    } else if (!a.startsWith('--')) opts.targetRoot = a;
+  }
+  if (!opts.targetRoot) {
+    console.error(`用法: node check-icon-plus.cjs <目标工程根>`);
+    process.exit(1);
+  }
+  return opts;
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const targetRoot = path.resolve(opts.targetRoot);
+  const srcDir = path.join(targetRoot, 'src');
+  if (!fs.existsSync(srcDir)) {
+    console.error(`[check-icon-plus] 目标工程无 src/ 目录: ${srcDir}`);
+    process.exit(1);
+  }
+
+  const files = walk(srcDir, []);
+
+  // ── 1. 残留 <IconPlus name=.../> 站点（未转静态 import = 硬 FAIL）──────────────
+  const residual = [];
+  let totalResidualSites = 0;
+  for (const file of files) {
+    if (rel(file).includes('/shared/Icon/')) continue; // 排除 scaffold Icon 组件自身
+    const text = fs.readFileSync(file, 'utf8');
+    for (const s of scanResidualIconPlus(text)) {
+      totalResidualSites++;
+      const line = lineOfOffset(text, s.offset);
+      residual.push({
+        file: rel(file), line, expr: s.nameExpr, tag: s.tag,
+        issue: 'RESIDUAL_ICONPLUS',
+        detail: `残留 <IconPlus name=${s.nameExpr || '(无)'}> 未转 @hui/icon-plus 静态 import——match-icons 未追到源（untraced）/ LLM 未手工处理（真 OPEN）。修复：追源闭集转静态 import，或真 OPEN 手选真实 IconPlusIc* / 占位 IconPlusIcPublicTransverseRectangleTemplate。`,
+      });
+    }
+  }
+
+  // ── 2. 改写后 <IconPlusIc*> 交互 props 丢失扫描（PROP_DROPPED_ON_ICON_REWRITE）─────
+  const propDropped = [];
+  const HANDLER_PROPS = ['onClick', 'onDoubleClick', 'onMouseDown', 'onMouseUp', 'onMouseEnter',
+    'onMouseLeave', 'onMouseMove', 'onMouseOver', 'onMouseOut', 'onKeyDown', 'onKeyPress', 'onKeyUp',
+    'onFocus', 'onBlur', 'onTouchStart', 'onTouchEnd', 'onTouchMove', 'onPress'];
+  // 读交接文档 iconPlusCallSites（带 interactiveProps 的源调用点）
+  let iconPlusCallSites = [];
+  const convPath = path.join(targetRoot, '.umd-conversion.json');
+  if (fs.existsSync(convPath)) {
+    try {
+      const conv = JSON.parse(fs.readFileSync(convPath, 'utf8'));
+      iconPlusCallSites = Array.isArray(conv.iconPlusCallSites) ? conv.iconPlusCallSites : [];
+    } catch (e) {
+      console.warn(`[check-icon-plus] .umd-conversion.json 解析失败（icon props 核对跳过）：${e.message}`);
+    }
+  }
+  // 提取源调用点里"关键事件 handler 的值签名"（如 onClick={toggleDark} → "toggleDark"）
+  const sourceHandlerValues = new Map(); // value → [{ prop, sourceSite }]
+  for (const site of iconPlusCallSites) {
+    if (!site.interactiveProps) continue;
+    for (const p of site.interactiveProps) {
+      if (!HANDLER_PROPS.includes(p.name) || !p.hasValue || !p.value) continue;
+      if (/^=>|^\(.*\)\s*=>|^function\b/.test(p.value)) continue; // 排除箭头函数/函数表达式
+      const val = p.value.trim();
+      if (!/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(val)) continue;
+      if (val === p.name) continue; // 排除同名透传（onClick={onClick}）
+      if (!sourceHandlerValues.has(val)) sourceHandlerValues.set(val, []);
+      sourceHandlerValues.get(val).push({ prop: p.name, sourceSite: site });
+    }
+  }
+  if (sourceHandlerValues.size) {
+    const IconPlusRe = /<IconPlusIc[A-Za-z0-9]*\b[\s\S]*?(?:\/>|<\/IconPlusIc[A-Za-z0-9]*>)/g;
+    const productHandlerValues = new Set();
+    for (const file of files) {
+      if (rel(file).includes('/shared/Icon/')) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      IconPlusRe.lastIndex = 0;
+      let im;
+      while ((im = IconPlusRe.exec(text)) !== null) {
+        const tag = im[0];
+        for (const hp of HANDLER_PROPS) {
+          const re = new RegExp(`\\b${hp}\\s*=\\s*\\{([^}]*)\\}`);
+          const hm = tag.match(re);
+          if (hm) {
+            const v = hm[1].trim();
+            if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(v)) {
+              productHandlerValues.add(v);
+            }
+          }
+        }
+      }
+    }
+    for (const [val, sources] of sourceHandlerValues) {
+      if (productHandlerValues.has(val)) continue;
+      for (const s of sources) {
+        propDropped.push({
+          file: s.sourceSite.file, line: s.sourceSite.line, fn: val, sourceName: s.sourceSite.name,
+          issue: 'PROP_DROPPED_ON_ICON_REWRITE',
+          detail: `源 <IconPlus> 调用点（${s.sourceSite.file}:${s.sourceSite.line}，name=${s.sourceSite.name || '(无)'}）携带 ${s.prop}={${val}}，但产物 src/ 所有 <IconPlusIc*> 站点均无 ${s.prop}={${val}}——疑似 match-icons.cjs --apply / 手工图标替换把原 <IconPlus> 改写成 <IconPlusIc*> 时丢失了 ${s.prop}。check-dark-mode.cjs 静态三轨 PASS 拦不住此运行时入口断裂（${val} 若是暗色切换函数则 isDark 永不翻转）。修复：在产物对应图标站点补回 ${s.prop}={${val}}（+ title/role/tabIndex 等 a11y props），见 Icon.md「⚠️ 硬约束：改写 <IconPlus> 调用点必须保留原 DOM/交互 props」。`,
+        });
+      }
+    }
+  }
+
+  // ── 3. 条件式图标站点漏包外层 {} 扫描（TERNARY_WRAP_LOST）──────────────────────
+  const ternaryWrapLost = [];
+  const IconPlusReWrap = /<IconPlusIc[A-Za-z0-9]*\b[\s\S]*?(?:\/>|<\/IconPlusIc[A-Za-z0-9]*>)/g;
+  const wrapFlaggedStarts = new Set();
+  for (const file of files) {
+    const relFile = rel(file);
+    if (relFile.includes('/shared/Icon/')) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    IconPlusReWrap.lastIndex = 0;
+    let im;
+    while ((im = IconPlusReWrap.exec(text)) !== null) {
+      const iconStart = im.index;
+      // phase 1：从 iconStart 向后走，找最外层（最左）深度 0 的条件算子 ? / && / ||
+      let depth = 0;
+      let i = iconStart - 1;
+      let outermostOp = -1;
+      const phaseBound = Math.max(0, iconStart - 800);
+      while (i >= phaseBound) {
+        const ch = text[i];
+        if (ch === ')' || ch === ']' || ch === '}') depth++;
+        else if (ch === '(' || ch === '[' || ch === '{') {
+          if (depth === 0) break;
+          depth--;
+        } else if (depth === 0) {
+          if (ch === '?') outermostOp = i;
+          else if (ch === '&' && i >= 1 && text[i - 1] === '&') outermostOp = i - 1;
+          else if (ch === '|' && i >= 1 && text[i - 1] === '|') outermostOp = i - 1;
+          else if (ch === ';') break;
+          else if (ch === '>' && i >= 1 && text[i - 1] === '=') break; // 箭头 =>
+        }
+        i--;
+      }
+      if (outermostOp < 0) continue;
+      // phase 2：从 outermostOp 向左回溯到条件式左边界（depth 重置 0）
+      let d2 = 0;
+      let j = outermostOp - 1;
+      let boundary = null;
+      const condBound = Math.max(0, outermostOp - 200);
+      while (j >= condBound) {
+        const ch = text[j];
+        if (ch === ')' || ch === ']' || ch === '}') d2++;
+        else if (ch === '(' || ch === '[' || ch === '{') {
+          if (d2 === 0) { boundary = { ch, pos: j }; break; }
+          d2--;
+        } else if (d2 === 0) {
+          if (ch === '>' && isJsxCloseGt(text, j)) { boundary = { ch: '>', pos: j }; break; }
+          if (ch === ';' || ch === ',') { boundary = { ch, pos: j }; break; }
+          if (ch === '=' && text[j - 1] !== '=' && text[j - 1] !== '!' && text[j - 1] !== '<' && text[j - 1] !== '>' && text[j + 1] !== '=') {
+            boundary = { ch, pos: j }; break;
+          }
+        }
+        j--;
+      }
+      if (!boundary || boundary.ch !== '>') continue;
+      const startKey = relFile + ':' + boundary.pos;
+      if (wrapFlaggedStarts.has(startKey)) continue;
+      wrapFlaggedStarts.add(startKey);
+      const segEnd = Math.min(text.length, iconStart + im[0].length);
+      let seg = text.slice(boundary.pos + 1, segEnd).replace(/\s+/g, ' ').trim();
+      if (seg.length > 80) seg = seg.slice(0, 77) + '...';
+      ternaryWrapLost.push({
+        file: relFile, line: lineOfOffset(text, boundary.pos + 1), expr: seg,
+        issue: 'TERNARY_WRAP_LOST',
+        detail: `条件式图标表达式在 JSX 子节点位漏包外层 {}——前一个非空白字符是 '>'（JSX 开标签闭合），剥离 <IconPlusIc/> 后整体条件表达式须包 {}（见 Icon.md「<IconPlus name={X}/> 改写的 {} 上下文规则」）。修复：整体用 {} 包裹，如 {cond ? <IconPlusIc…/> : <IconPlusIc…/>}（整体包一层，非每分支各包）。`,
+      });
+    }
+  }
+
+  // ── 4. iconColor 写成字符串（非数组）扫描（ICONCOLOR_STRING）─────────────────────
+  // icon+ 组件 iconColor 接收颜色数组（['#hex'] / ['currentcolor']）；iconColor="..." / iconColor='...' 为字符串，硬 FAIL。
+  // 仅扫 <IconPlusIc*> 标签上的 iconColor（iconColor 是 icon+ 专属 prop，不出现在别的组件上）。
+  const iconColorString = [];
+  const IconPlusReColor = /<IconPlusIc[A-Za-z0-9]*\b[\s\S]*?(?:\/>|<\/IconPlusIc[A-Za-z0-9]*>)/g;
+  const strColorRe = /\biconColor\s*=\s*(["'])([^"']*)\1/;
+  for (const file of files) {
+    const relFile = rel(file);
+    if (relFile.includes('/shared/Icon/')) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    IconPlusReColor.lastIndex = 0;
+    let im;
+    while ((im = IconPlusReColor.exec(text)) !== null) {
+      const tag = im[0];
+      const sm = tag.match(strColorRe);
+      if (sm) {
+        const tagStart = im.index;
+        // 定位 iconColor= 在全文的偏移以算行号
+        const colorOffsetInTag = tag.indexOf('iconColor');
+        const line = lineOfOffset(text, tagStart + (colorOffsetInTag >= 0 ? colorOffsetInTag : 0));
+        iconColorString.push({
+          file: relFile, line, value: sm[2],
+          issue: 'ICONCOLOR_STRING',
+          detail: `<IconPlusIc*> 上 iconColor="${sm[2]}" 是字符串——icon+ 组件 iconColor 接收**颜色数组**，字符串运行时不生效。修复：改成数组形式——彩色 iconColor={['${sm[2]}']}；无色继承文字 iconColor={['currentcolor']}（小写，非 "currentColor"）。见 Icon.md prop 映射「color→iconColor 恒为数组」。`,
+        });
+      }
+    }
+  }
+
+  // 报告
+  console.log('[check-icon-plus] IconPlus 转换残留 + 改写回归校验报告');
+  console.log(`  扫描范围: src/（${files.length} 个文件；<Icon src> SVG 站点合法不报、已排除 src/shared/Icon/）`);
+  console.log(`  RESIDUAL_ICONPLUS: ${residual.length} 处；PROP_DROPPED_ON_ICON_REWRITE: ${propDropped.length} 处；TERNARY_WRAP_LOST: ${ternaryWrapLost.length} 处；ICONCOLOR_STRING: ${iconColorString.length} 处`);
+  if (residual.length) {
+    console.log('');
+    for (const r of residual) {
+      console.log(`  ✗ ${r.file}:${r.line}  name=${r.expr || '(无)'}  [${r.issue}]`);
+      console.log(`      ${r.detail}`);
+    }
+  }
+  if (propDropped.length) {
+    console.log('');
+    for (const p of propDropped) {
+      console.log(`  ✗ ${p.file}:${p.line}  fn=${p.fn}  [${p.issue}]`);
+      console.log(`      ${p.detail}`);
+    }
+  }
+  if (ternaryWrapLost.length) {
+    console.log('');
+    for (const t of ternaryWrapLost) {
+      console.log(`  ✗ ${t.file}:${t.line}  [${t.issue}]  ${t.expr}`);
+      console.log(`      ${t.detail}`);
+    }
+  }
+  if (iconColorString.length) {
+    console.log('');
+    for (const c of iconColorString) {
+      console.log(`  ✗ ${c.file}:${c.line}  iconColor="${c.value}"  [${c.issue}]`);
+      console.log(`      ${c.detail}`);
+    }
+  }
+  if (residual.length || propDropped.length || ternaryWrapLost.length || iconColorString.length) {
+    console.log('');
+    console.log('修复：');
+    console.log('  RESIDUAL_ICONPLUS：追源闭集转静态 import，或真 OPEN 手选真实 IconPlusIc* / 占位 IconPlusIcPublicTransverseRectangleTemplate。');
+    console.log('  PROP_DROPPED_ON_ICON_REWRITE：给报出的暗色切换图标补回 onClick={fn}（+ title/role/tabIndex 等 a11y props），见 Icon.md「⚠️ 硬约束：改写 <IconPlus> 调用点必须保留原 DOM/交互 props」。');
+    console.log('  TERNARY_WRAP_LOST：条件式图标在 JSX 子节点位漏包外层 {}——整体用 {} 包裹，如 {cond ? <IconPlusIc…/> : <IconPlusIc…/>}，见 Icon.md「<IconPlus name={X}/> 改写的 {} 上下文规则」。');
+    console.log('  ICONCOLOR_STRING：iconColor 改成数组形式——彩色 iconColor={[\'#hex\']}；无色继承文字 iconColor={[\'currentcolor\']}（小写），见 Icon.md prop 映射「color→iconColor 恒为数组」。');
+    process.exit(1);
+  } else {
+    console.log('  无残留 <IconPlus name> 站点、无图标改写 props 丢失、无条件式漏包 {}、无 iconColor 字符串——PASS');
+  }
+}
+
+main();

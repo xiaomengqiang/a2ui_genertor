@@ -86,7 +86,7 @@
 | `Modal.confirm()` | `MessageDialog` | 七种 `type`；`buttons={{ok,cancel}}` 对象；`isOpen` 受控；`highRisk+hasChecked` 勾选确认 |
 | `Drawer` | `Drawer` | `open`→`visible`；`onClose(isShowDrawer)` 不会自动关闭；`placement`/`width`；`destroyOnClose` 默认 false；底部按钮自写 |
 | `Alert` | `DivMessage` | `display` 控制（不是 visible）；默认 10s 消失；换 key 重挂；错误用 `enableDisposeTimeOut={false}` 常驻；type 只有 default/success/error/warn |
-| `message.*()`（info/success/error/warning/warn/loading） | `DivMessage` | **无命令式 API**，命令式 → 渲染式 `<DivMessage display type=...>`（外层 `position:fixed`+居中定位复刻 antd 顶部浮层，见 [DivMessage.md](components/DivMessage.md) §2）。**type 映射**：`message.info()`→`type="default"`（**不是 info**）、`message.success()`→`type="success"`、`message.error()`→`type="error"`、`message.warning()`/`message.warn()`→`type="warn"`、`message.loading()`→`type="default"`+`enableDisposeTimeOut={false}` 常驻（或用 `Loading`）。DivMessage type 枚举仅 `default/success/error/warn`，**无 `info`/`warning`**，写 `type="info"` 即错。**机器验证**：步骤 3 `check-divmessage.cjs` 扫 `type=` 非枚举值 + 残留命令式 `message.xxx(` 调用，硬 FAIL——见 [§4.21](migration-workflow.md) |
+| `message.*()`（info/success/error/warning/warn/loading） | `DivMessage` | **无命令式 API**，命令式 → 渲染式 `<DivMessage display type=...>`（外层 `position:fixed`+居中定位复刻 antd 顶部浮层，见 [DivMessage.md](components/DivMessage.md) §2）。**type 映射**：`message.info()`→`type="default"`（**不是 info**）、`message.success()`→`type="success"`、`message.error()`→`type="error"`、`message.warning()`/`message.warn()`→`type="warn"`、`message.loading()`→`type="default"`+`enableDisposeTimeOut={false}` 常驻（或用 `Loading`）。DivMessage type 枚举仅 `default/success/error/warn`，**无 `info`/`warning`**，写 `type="info"` 即错。**机器验证**：步骤 3 `check-divmessage.cjs` 扫 `type=` 非枚举值 + 残留命令式 `message.xxx(` 调用，硬 FAIL——见 [§4.20](migration-workflow.md) |
 | `notification` | `DivMessage` | 同上 |
 | `Spin` | `Loading` | `isOpen`；`type="global"/"local"/"micro"`；local 需父容器 `position:relative`；`Loader` 是同一组件 |
 | `Result` | `Empty type="success"` + 手写 | `description` 放标题+副标题+按钮；见 [handwrite-templates.md](handwrite-templates.md) §5 |
@@ -108,12 +108,14 @@
 
 ## 图标
 
-| antd | eview-react | 关键差异 |
+| antd / 源 | eview-react | 关键差异 |
 |------|-----------|---------|
-| `@ant-design/icons` | `@hui/icon-plus` 按需引入 | `import { IconPlusIcPublicSearch } from '@hui/icon-plus'`；`type="filled"` 换风格；`iconColor` 换色（支持 CSS 变量）；`iconSize` 尺寸（支持rem、px、数字）；icon+ 名**按迁移环境二选一匹配**：内网（`https://octo.hdesign.huawei.com/` 可达）走方案 B 的 `getIconInfo` 在线匹配，外网（octo 不可达）走方案 C 的 `icons/icon-plus-names.json` 离线匹配；**命中后均静态 import**。见 [Icon.md 渲染方式](components/Icon.md)；C 算法见 [match-icons.cjs](../scripts/match-icons.cjs) |
+| `<IconPlus name="ic_public_search" size={14} />` | `import { IconPlusIcPublicSearch } from '@hui/icon-plus'` + `<IconPlusIcPublicSearch iconSize={14} iconColor={['currentcolor']} />` | 源 `<IconPlus name>` 的 name 是完整 `ic_<domain>_<rest>` 标识符，经 `normalizeIconPlusName` 公式直算即真实导出名（`ic_public_search`→`IconPlusIcPublicSearch`）；`size`→`iconSize`、`variant`→`type`（可选 lined/filled/lined-twotone/filled-twotone/round-bg/square-bg，`lined` 默认省略不挂，其余原样透传）、`color`→`iconColor`（恒为数组，无 color 传 `['currentcolor']`）；转换跑 `match-icons.cjs --apply`。见 [Icon.md](components/Icon.md) 名解析段 |
+| `<Icon src="./public/uploads/icons/x.svg" size="1rem" />` | 原样搬入：`import Icon from '@/shared/Icon'` + `<Icon src="/uploads/icons/x.svg" size="1rem" />` | CSS-mask SVG 组件（`<span>` + `backgroundColor: currentColor` + `maskImage`），暗色自动跟随；SVG 文件拷到 `public/uploads/icons/`，src 路径重写 `./public/uploads/`→`/uploads/`；**不转 icon+**。见 [Icon.md](components/Icon.md) SVG 段 |
+| `@ant-design/icons` | `@hui/icon-plus` 按需引入 | `import { IconPlusIcPublicSearch } from '@hui/icon-plus'`；`type="filled"`（或 `lined-twotone`/`filled-twotone`/`round-bg`/`square-bg`，`lined` 默认省略）换风格；`iconColor` 换色（支持 CSS 变量）；`iconSize` 尺寸（支持rem、px、数字）；源已禁用（恒 `[]`），残留由 `check-imports.cjs` ICONS_RESIDUAL 拦、LLM 手选真实 `IconPlusIc*` 替换（无 `ic_` 名可直算）。见 [Icon.md](components/Icon.md) |
 | 可点击图标 | `<IconPlusIc* onClick={fn} title="…" />` 直接挂 icon+ | `IconButton` 已弃用——给 icon+ 挂 `onClick`+原生 `title`（hover）是目标态；不要退化成原生 `<button>+<Icon>` |
 
-> 迁移期**先探测 `https://octo.hdesign.huawei.com/` 可达性定项目级方案**：内网（可达）→ B（跑 `scripts/match-icons.cjs --plan` + `--apply-decisions`，名来自在线 `getIconInfo` 决策日志 → icon+ 静态 import）；外网（不可达）→ C（catalog 离线匹配，跑 `scripts/match-icons.cjs --apply` → icon+ 静态 import）。B/C 仅名匹配方式不同，命中后均静态 import。scaffold 自定义 `<Icon>` shim 为**方案 A**，作 B 与 C 的兜底：当 LLM（B）或本地算法（C）实在识别不出 icon+ 名的调用点 JSX 零改动保留（仅修 import 路径 `public/shared/icon` → `@/shared/Icon`）；切定后 `src/shared/Icon` 保留不删。详见 [Icon.md 渲染方式](components/Icon.md)。
+> 图标分两类：**SVG**（`<Icon src>`，CSS-mask 原样搬入）与 **IconPlus**（`<IconPlus name="ic_...">`，转 `@hui/icon-plus` 静态 import，名经 `normalizeIconPlusName` 公式直算）。scaffold `src/shared/Icon` 是 CSS-mask SVG 组件（与源 `<Icon src>` 同构）。残留 `<IconPlus name>` 站点 = 未转换缺陷，由 `check-icon-plus.cjs` 硬 FAIL 拦截。详见 [Icon.md](components/Icon.md)。
 
 ## 附表一：属性拼写异常速查
 

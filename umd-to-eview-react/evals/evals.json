@@ -124,31 +124,31 @@
     },
     {
       "id": 8,
-      "name": "图标迁移（字面量 + 数据数组动态名）",
-      "description": "将源项目 <Icon name=\"字面量\"/> 与 name={t.icon} 数据数组动态名迁移为 @hui/icon-plus 静态 import（方案 C 外网离线匹配；方案 B 两段式跑 match-icons.cjs --plan + --apply-decisions，名来自在线 getIconInfo 决策日志；本 case 验 C 的 --apply 机制；闭合集不落方案A）",
-      "input": "<Icon name=\"search\" size={14}/> + const menu=[{icon:\"server\"},{icon:\"user\"}]; menu.map(t=> <Icon name={t.icon} size={16}/>)",
+      "name": "图标迁移（IconPlus 字面量 + 数据数组动态名）",
+      "description": "将源 <IconPlus name=\"ic_...\"/> 与 name={t.icon} 数据数组动态名迁移为 @hui/icon-plus 静态 import（normalizeIconPlusName 公式直算源 ic_... 名为真实 IconPlusIc* 导出名；跑 match-icons.cjs --apply）",
+      "input": "<IconPlus name=\"ic_public_search\" size={14}/> + const menu=[{icon:\"ic_public_server\"},{icon:\"ic_public_user\"}]; menu.map(t=> <IconPlus name={t.icon} size={16}/>)",
       "assertions": [
-        "字面量 <Icon name=\"search\"/> 替换为 <IconPlusIcPublicSearch iconSize={14} iconColor={['currentcolor']} />",
-        "import { IconPlusIcPublicSearch } from '@hui/icon-plus'（NOT @ant-design/icons / 内置 Icon name=\"ict_*\"）",
-        "数据数组 icon: \"lit\" 字段改写为 icon: <IconPlusIc…/> 元素（命中用真实组件，未命中用占位 IconPlusIcPublicTransverseRectangleTemplate）",
-        "render <Icon name={t.icon}/> 改 {t.icon}（JSX 子节点位包 {}，箭头隐式返回位裸 t.icon）",
-        "NOT 残留 <Icon name= 调用点（闭合集已转，不落方案A shim）",
-        "NOT 数据源 icon: \"lit\" 字符串字面量残留（半改致渲染文本）",
+        "字面量 <IconPlus name=\"ic_public_search\"/> 替换为 <IconPlusIcPublicSearch iconSize={14} iconColor={['currentcolor']} />（normalizeIconPlusName 直算）",
+        "import { IconPlusIcPublicSearch } from '@hui/icon-plus'（NOT @ant-design/icons）",
+        "数据数组 icon: \"ic_...\" 字段改写为 icon: <IconPlusIc…/> 元素（直算真实组件名，源名恒 ic_... 形式无未命中）",
+        "render <IconPlus name={t.icon}/> 改 {t.icon}（JSX 子节点位包 {}，箭头隐式返回位裸 t.icon）",
+        "NOT 残留 <IconPlus name= 调用点（全部转静态 import）",
+        "NOT 数据源 icon: \"ic_...\" 字符串字面量残留（半改致渲染文本）",
         ".js 文件塞进 <IconPlusIc…/> 元素后转 .jsx",
         "iconSize 原样透传源 size（支持 rem/px/数字，不转换）",
-        "NOT 产物中出现 catalog 不存在的 IconPlusIc 名（residual 只取候选[0]/占位/catalog 实有名，禁止拼接 IconPlusIc{Domain}{Name}）",
-        "无匹配孤儿名落占位 IconPlusIcPublicTransverseRectangleTemplate（非 <Icon> 残留、非臆造名）"
+        "iconColor 恒为数组形式（无 color 传 ['currentcolor']、有 color 传 ['#hex']），NOT 字符串 \"#hex\"/\"currentcolor\"",
+        "CSS-mask <Icon src=...> SVG 站点原样保留不动（不转 icon+）"
       ]
     },
     {
       "id": 9,
       "name": "图标迁移幂等性",
       "description": "验证 match-icons.cjs --apply 幂等：已含 IconPlusIc 的站点跳过、@hui/icon-plus import 合并去重不重复",
-      "input": "已含 import { IconPlusIcPublicSearch } from '@hui/icon-plus' 的文件再跑 --apply，且含新 <Icon name=\"trash-2\"/>",
+      "input": "已含 import { IconPlusIcPublicSearch } from '@hui/icon-plus' 的文件再跑 --apply，且含新 <IconPlus name=\"ic_public_trash\"/>",
       "assertions": [
         "已有 @hui/icon-plus import 合并去重（IconPlusIcPublicTrash 并入现有 import 行）",
         "已含 IconPlusIc 的调用点跳过不改写",
-        "新 <Icon name=\"trash-2\"/> 转 IconPlusIcPublicTrash",
+        "新 <IconPlus name=\"ic_public_trash\"/> 转 IconPlusIcPublicTrash（直算）",
         "连跑两次 --apply 第二次文件零变更（真幂等）",
         "NOT 产生两条 import ... from '@hui/icon-plus'（重复具名 import 会 SyntaxError）"
       ]

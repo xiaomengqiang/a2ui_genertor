@@ -45,7 +45,7 @@ const sourceBaseName = path.basename(sourceFile);
 const stats = {
   scriptsExtracted: 0, srcFiles: [],
   styleFiles: [],
-  antdComponents: {}, antdIcons: [], iconCallSites: [],
+  antdComponents: {}, antdIcons: [], iconPlusCallSites: [],
   ipInputCallSites: { sharedFiles: [], imports: [], callSites: [] },
   chartCallSites: { sharedFiles: [], imports: [], callSites: [] },
   uploadsAssets: { copied: [], copiedCount: 0, pathRewrite: { from: './public/uploads/', to: '/uploads/' } },
@@ -461,9 +461,9 @@ if (i18nInfo.antdLocaleImports.length) console.log(`[extract-umd] antd locale �
 if (i18nInfo.antdLocaleFiles.length) console.log(`[extract-umd] 自写 antd locale 文件(dayjs 注册): ${i18nInfo.antdLocaleFiles.join(', ')}`);
 if (i18nInfo.businessLocaleFiles.length) console.log(`[extract-umd] 业务语言包文件: ${i18nInfo.businessLocaleFiles.length} 个`);
 
-// ========== 4.6 扫描 <Icon name> 调用点（供本 skill 步骤 6 图标步骤预定位） ==========
+// ========== 4.6 扫描 <IconPlus name> 调用点（供本 skill 步骤 6 图标步骤预定位） ==========
 
-function scanIconCallSites() {
+function scanIconPlusCallSites() {
   const callSites = [];
 
   // 扫描范围：collectScanFiles（src/ + 根级 jsx）+ index.page.html 本身（ict-coder 产物源码常内联在 HTML）
@@ -472,22 +472,23 @@ function scanIconCallSites() {
     scanTargets.push({ fullPath: sourceFile, relFile: path.basename(sourceFile) });
   }
 
-  // 交互 props 名清单（改写后必须保留，对应 references/components/Icon.md「⚠️ 硬约束：改写 <Icon> 调用点必须保留原 DOM/交互 props」）
-  // 命中即记进 iconCallSites.interactiveProps，供下游 check-icon-shim.cjs 配对核对
-  const INTERACTIVE_PROP_RE = /\b(onClick|onDoubleClick|onMouseDown|onMouseUp|onMouseEnter|onMouseLeave|onMouseMove|onMouseOver|onMouseOut|onKeyDown|onKeyPress|onKeyUp|onFocus|onBlur|onTouchStart|onTouchEnd|onTouchMove|onPress|title|aria-[A-Za-z-]+|role|tabIndex|style|className|class|id|data-[A-Za-z-]+)\b/;
+  // 交互 props 名清单（改写后必须保留，对应 references/components/Icon.md「⚠️ 硬约束：改写 <IconPlus> 调用点必须保留原 DOM/交互 props」）
+  // 命中即记进 iconPlusCallSites.interactiveProps，供下游 check-icon-plus.cjs 配对核对
 
   for (const { fullPath, relFile } of scanTargets) {
     const code = fs.readFileSync(fullPath, 'utf8');
 
-    const iconRe = /<Icon\b/g;
+    // <IconPlus\b 匹配源 <IconPlus name=...>（在线 icon+ 组件），不匹配 <IconPlusIc*>（已转静态 import）
+    // <Icon src=...>（SVG lucide，原样搬入）不在本扫描范围——SVG 文件由 §4.8 copyUploadsAssets 拷贝、
+    // src 路径由 pathRewrite 规则（./public/uploads/ → /uploads/）交步骤 3 重写。
+    const iconRe = /<IconPlus\b/g;
     let m;
     while ((m = iconRe.exec(code)) !== null) {
       const startPos = m.index;
       const lineNum = code.slice(0, startPos).split('\n').length;
 
-      // 截取本调用点整个 <Icon ...> 开标签（tagWindow 跳过字符串/{} 表达式内的 >，
-      // 防止溢出到相邻元素把别元素的 onClick/name 记进本站点——原 indexOf('/>') 探测
-      // 在 <Icon>children</Icon> 或相邻自闭合元素处会越界）。带 children 的形态只取
+      // 截取本调用点整个 <IconPlus ...> 开标签（tagWindow 跳过字符串/{} 表达式内的 >，
+      // 防止溢出到相邻元素把别元素的 onClick/name 记进本站点）。带 children 的形态只取
       // 开标签（props 都在开标签上）。tagWindow 为下方 §4.6b 共享助手，函数声明提升可直接调用
       const tagText = tagWindow(code, startPos);
 
@@ -532,13 +533,13 @@ function scanIconCallSites() {
   return callSites;
 }
 
-stats.iconCallSites = scanIconCallSites();
+stats.iconPlusCallSites = scanIconPlusCallSites();
 
-if (stats.iconCallSites.length) {
-  const literal = stats.iconCallSites.filter(s => s.type === 'literal').length;
-  const dynamic = stats.iconCallSites.filter(s => s.type === 'dynamic').length;
-  const noneName = stats.iconCallSites.filter(s => s.type === 'none').length;
-  console.log(`[extract-umd] <Icon> 调用点: ${stats.iconCallSites.length} 处 (字面量=${literal}, 动态=${dynamic}, 无name=${noneName})`);
+if (stats.iconPlusCallSites.length) {
+  const literal = stats.iconPlusCallSites.filter(s => s.type === 'literal').length;
+  const dynamic = stats.iconPlusCallSites.filter(s => s.type === 'dynamic').length;
+  const noneName = stats.iconPlusCallSites.filter(s => s.type === 'none').length;
+  console.log(`[extract-umd] <IconPlus> 调用点: ${stats.iconPlusCallSites.length} 处 (字面量=${literal}, 动态=${dynamic}, 无name=${noneName})`);
 }
 
 // ========== 4.6b 扫描源 antd 输入/包壳对应组件调用点的 style/className（供下游 check-props-preserved.cjs 对照） ==========
@@ -852,7 +853,7 @@ const handoff = {
   projectName: path.basename(resolvedOutput),
   antdComponents: stats.antdComponents,
   antdIcons: stats.antdIcons,
-  iconCallSites: stats.iconCallSites,
+  iconPlusCallSites: stats.iconPlusCallSites,
   inputPropCallSites: stats.inputPropCallSites,
   ipInputCallSites: stats.ipInputCallSites,
   chartCallSites: stats.chartCallSites,
@@ -906,7 +907,9 @@ console.log(`  CSS 文件: ${cssFilesWritten.length} 个 (${cssFilesWritten.join
 console.log(`  src/ 文件: ${stats.srcFiles.length} 个`);
 console.log(`  antd 组件: ${Object.keys(stats.antdComponents).length} 个`);
 console.log(`  antd 图标: ${stats.antdIcons.length} 个`);
-  console.log(`  Icon 调用点: ${stats.iconCallSites.length} 处`);
+if (stats.iconPlusCallSites.length) {
+  console.log(`  IconPlus 调用点: ${stats.iconPlusCallSites.length} 处`);
+}
   if (stats.ipInputCallSites.callSites.length) {
     console.log(`  IPInput 调用点: ${stats.ipInputCallSites.callSites.length} 处 (手写共享件: ${stats.ipInputCallSites.sharedFiles.length} 个, import 来源: ${stats.ipInputCallSites.imports.length} 处)`);
   }

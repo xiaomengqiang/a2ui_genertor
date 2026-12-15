@@ -293,6 +293,28 @@ if (chartInfo && chartInfo.callSites && chartInfo.callSites.length) {
   console.log(`[build-migration-plan] 注入 Chart 迁移行（ict-coder 内置件 → @nce/eview-react/Chart）: ${chartFiles.length} 个调用文件`);
 }
 
+// ========== 2d. 注入 IconPlus 迁移行（<IconPlus name> → @hui/icon-plus 静态 import） ==========
+// 触发条件：.umd-conversion.json 的 iconPlusCallSites 非空（extract-umd.cjs §4.6 扫到 <IconPlus name> 调用点）
+// 源 <IconPlus name="ic_..."> 迁移时转 @hui/icon-plus 静态 import：
+// name 经 normalizeIconPlusName 直算为导出名（ic_public_files → IconPlusIcPublicFiles）。
+// <Icon src=...>（SVG lucide）不在本行——原样搬入（CSS-mask 组件 + SVG 文件，不转 icon+）。
+
+const iconPlusInfo = handoff.iconPlusCallSites;
+if (Array.isArray(iconPlusInfo) && iconPlusInfo.length) {
+  const iconPlusFiles = [...new Set(iconPlusInfo.map(c => c.file))];
+  migrationPlan.push({
+    antd: 'IconPlus',
+    category: 'A',
+    eview: 'IconPlusIc*',
+    importPath: '@hui/icon-plus',
+    shellComponent: false,
+    keyDiffs: '<IconPlus name="ic_<domain>_<rest>"> → @hui/icon-plus 静态 import。名解析纯公式：normalizeIconPlusName(name) = "IconPlus" + name.split(/[_\\.\\s-]/).map(首字母大写).join("")，如 ic_public_files → IconPlusIcPublicFiles、ic_ict_network_settings → IconPlusIcIctNetworkSettings。prop 映射：size→iconSize（原样透传 rem/px/数字）、color→iconColor（恒为数组：有 hex 用 [\'#hex\']，无传 [\'currentcolor\']，禁写字符串）、variant→type（图标类型，可选 lined/filled/lined-twotone/filled-twotone/round-bg/square-bg，源值原样透传；lined 是默认省略不挂，其余 5 值挂 type="值"）。可点击图标直接挂 onClick+title（IconButton 弃用）。⚠️ 硬约束：改写时必须保留原 DOM/交互 props（onClick/onMouse*/title/aria-*/role/tabIndex/style/className/id/data-*），match-icons.cjs --apply 自动透传，residual 手改须复核（check-icon-plus.cjs 拦 PROP_DROPPED / ICONCOLOR_STRING）。残留 <IconPlus name> = 未转换缺陷（check-icon-plus.cjs 硬 FAIL）。<Icon src=...>（SVG lucide）原样搬入不转。运行 node scripts/match-icons.cjs <工程根> --apply 自动改写',
+    ref: 'components/Icon.md',
+    files: iconPlusFiles,
+  });
+  console.log(`[build-migration-plan] 注入 IconPlus 迁移行（源 <IconPlus> → @hui/icon-plus 静态 import）: ${iconPlusFiles.length} 个调用文件`);
+}
+
 // ========== 3. Global reference (static, inlined to save downstream reads) ==========
 
 const globalRef = {

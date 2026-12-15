@@ -18,7 +18,7 @@ index.page.html (~2000 行)
 ├── Babel preset 注册   @babel/preset-react + @babel/preset-env
 ├── antd-zh-cn.js       antd 中文 locale（内联）
 ├── context.jsx         React Context（内联）
-├── icons.js            自定义图标组件（内联，icon-plus 在线 + Lucide 兜底）
+├── icons.js            自定义图标组件（内联，CSS-mask SVG `<Icon src>` + IconPlus `<IconPlus name>`）
 ├── data.js             数据/常量（内联）
 ├── *.jsx               各表单/视图组件（内联）
 ├── AppShell.jsx        布局壳（内联）
@@ -89,26 +89,20 @@ index.page.html (~2000 行)
 
 ## 5. 图标组件的处理
 
-### 5.1 源项目 icon 组件结构
+### 5.1 源项目图标解剖
 
-源项目的 icon 组件（通常 `public/shared/icon.jsx` 或 `icons.js`）做三件事：
+源项目的图标分两类完全不同的东西：
 
-1. **Lucide SVG path 表**：`lucide-icon-nodes.json`（~763KB），离线兜底
-2. **运行时 fetch icon-plus 在线**：`fetch(getConfig)` 探测 → `fetch(getIconInfo?keyword=xxx)` 查名 → `fetch(getIcon?url=xxx&style=xxx&color=xxx&fileType=svg)` 取 SVG → `dangerouslySetInnerHTML` 注入
-3. **缓存 + 状态管理**：`plusState`、`iconInfoMap`、`svgCache`
+1. **SVG（lucide 图标文件）**——`<Icon src="./public/uploads/icons/{name}.svg" size="1rem" />`，CSS mask 渲染：`<span>` + `backgroundColor: "currentColor"` + `maskImage: url(dataUri)`，暗色自动跟随（currentColor 继承文字颜色）。SVG 文件由 ict-coder build.mjs 构建时生成在 `public/uploads/icons/`。源 icon.jsx 可能含 base64 `ICON_DATA` 注入（构建期），Vite 下 `typeof ICON_DATA === "undefined"` 即回落到 `src` 路径（`/uploads/icons/x.svg`）。
+2. **IconPlus**——`<IconPlus name="ic_public_files" size="1rem" variant="filled" color="#0067D1" />`，name 是完整 `ic_<domain>_<rest>` 标识符（如 `ic_public_files`、`ic_ict_network_settings`）。迁移时转 `@hui/icon-plus` 静态 import。
 
-### 5.2 转换时保留原版
+### 5.2 转换时搬入 CSS-mask 版
 
-本 skill（步骤 3 搬代码时）**不剥离 Lucide 兜底**（图标转 icon+ 是本 skill 步骤 6a 的工作）。搬入源项目的 `icon.jsx` 内容到 `src/shared/Icon/Icon.jsx`（`export function Icon`→`export default function Icon`，scaffold 的 `index.jsx` 桶 `export { default } from './Icon.jsx'` 已就位），保留三层结构；shim 最终路径 `src/shared/Icon`（默认导出）。
+本 skill（步骤 3 搬代码时）搬入源项目的 `icon.jsx` 内容到 `src/shared/Icon/Icon.jsx`（`export function Icon`→`export default function Icon`，scaffold 的 `index.jsx` 桶 `export { default } from './Icon.jsx'` 已就位）。这是 **CSS-mask SVG `<Icon src>` 组件**，与源同构原样搬入——不转 icon+（IconPlus `<IconPlus name="ic_...">` 转换是步骤 6a 的工作）。源 `<Icon src="./public/uploads/icons/x.svg">` 的 src 路径重写为 `/uploads/icons/x.svg`（pathRewrite 规则 `{from: './public/uploads/', to: '/uploads/'}`）。SVG 文件由 `extract-umd.cjs` 的 `copyUploadsAssets` 拷到 `public/uploads/icons/`。最终路径 `src/shared/Icon`（默认导出）。
 
-### 5.3 vite.config.js 的 icon-plus proxy
+### 5.3 vite.config.js
 
-源项目 icon 组件用绝对 URL `https://octo.hdesign.huawei.com` 做 fetch。Vite dev 下直接 fetch 会跨域。scaffold 的 `vite.config.js` 预配了：
-
-1. **transform 插件**：把 `const ICON_API_BASE = "https://octo.hdesign.huawei.com"` 替换为 `const ICON_API_BASE = ""`（走相对路径）
-2. **proxy**：`/assetRepository` 代理到 `https://octo.hdesign.huawei.com`
-
-这样 icon 组件的 fetch 从绝对 URL 变成相对 URL，Vite proxy 转发到 icon-plus 服务，避免跨域。
+scaffold 的 `vite.config.js` 只配 `@`→`./src` 别名 + react 插件。CSS-mask SVG 组件渲染走 `maskImage: url(src)`，IconPlus 转 `@hui/icon-plus` 静态 import，均不涉及网络请求。
 
 ## 6. antd ConfigProvider 与暗色模式
 
