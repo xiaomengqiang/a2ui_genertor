@@ -158,7 +158,7 @@ node scripts/build.mjs --dir "{SCAFFOLD_DIR}"
 
 - `build.mjs` bundles all page source modules into one self-running `index.page.html` (local UMD libraries + Design Token CSS + antd skin + Lucide SVG icon files).
 - **WARN**: unknown icon names, hardcoded hex — safe to ignore.
-- **FAIL**: read the error, fix the source — for genuinely needed features, use native HTML + CSS; re-run `build.mjs`.
+- **FAIL**: read the error, fix the source — only banned-but-needed features go native HTML + CSS (unbanned components keep the antd usage per spec, satisfying REQUIRED props); re-run `build.mjs`.
 
 ## Step 4 — Verify (MANDATORY)
 
@@ -208,7 +208,7 @@ When modifying an existing page, **do NOT regenerate from scratch or edit `index
 - No antd darkAlgorithm or React-state theme switching — see Styling rule 3
 - No inventing antd component props — use standard Ant Design 5.29.3 API; every component must follow `references/component/{Name}.md` specs
 - No stretch-only elastic chart layout without the height-feedback loop cuts — see [references/component/Chart.md](references/component/Chart.md) § Stability
-- Any banned prop/pattern/component whose feature is genuinely needed: implement it with native HTML + CSS — never invent antd props, never add libraries
+- Fallback applies ONLY to a banned prop/pattern/component whose feature is genuinely needed: implement it with native HTML + CSS — never invent antd props, never add libraries; components that are NOT banned must follow their spec usage (including REQUIRED explicit props) — do not hand-roll around friction
 
 ---
 
