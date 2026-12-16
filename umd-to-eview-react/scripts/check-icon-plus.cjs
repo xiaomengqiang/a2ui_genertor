@@ -34,6 +34,10 @@
  *    --apply 恒输出数组；本扫描兜底拦 residual 手改 / LLM 按旧文档惯性写成字符串（实测回归：彩色图标
  *    iconColor="#0067D1" 运行时不生效）。报 <IconPlusIc*> 上 iconColor="..." / iconColor='...'（非 {} 数组）。
  *
+ * 5. PLACEHOLDER_PRESENT：占位名 IconPlusIcPublicTransverseRectangleTemplate 已从图标方案废弃——产物 src/
+ *    任何位置出现该标识符即硬 FAIL（实测回归：LLM 不跑 --apply、手改时把占位当"已知安全"默认套到所有 ic_ 站点）。
+ *    占位概念已删，IconPlus 一律走 normalizeIconPlusName 公式直算源 ic_... 名为真实 IconPlusIc* 导出名。
+ *
  * 用法：
  *   node check-icon-plus.cjs <目标工程根>     # 扫描 + 报告；任一违规 exit 1
  *
@@ -131,7 +135,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-h' || a === '--help') {
-      console.error(`用法: node check-icon-plus.cjs <目标工程根>\n  扫残留 <IconPlus name> 站点 + 图标改写 props 丢失 + 条件式漏包 {} + iconColor 字符串；任一违规 exit 1`);
+      console.error(`用法: node check-icon-plus.cjs <目标工程根>\n  扫残留 <IconPlus name> 站点 + 图标改写 props 丢失 + 条件式漏包 {} + iconColor 字符串 + 占位名出现；任一违规 exit 1`);
       process.exit(0);
     } else if (!a.startsWith('--')) opts.targetRoot = a;
   }
@@ -165,7 +169,7 @@ function main() {
       residual.push({
         file: rel(file), line, expr: s.nameExpr, tag: s.tag,
         issue: 'RESIDUAL_ICONPLUS',
-        detail: `残留 <IconPlus name=${s.nameExpr || '(无)'}> 未转 @hui/icon-plus 静态 import——match-icons 未追到源（untraced）/ LLM 未手工处理（真 OPEN）。修复：追源闭集转静态 import，或真 OPEN 手选真实 IconPlusIc* / 占位 IconPlusIcPublicTransverseRectangleTemplate。`,
+        detail: `残留 <IconPlus name=${s.nameExpr || '(无)'}> 未转 @hui/icon-plus 静态 import——match-icons 未追到源（untraced）/ LLM 未手工处理（真 OPEN）。修复：追源闭集转静态 import；真 OPEN（无 ic_ 名）按业务语义手选真实 IconPlusIc*（禁占位、禁臆造）。`,
       });
     }
   }
@@ -331,10 +335,30 @@ function main() {
     }
   }
 
+  // ── 5. 占位名出现（PLACEHOLDER_PRESENT）──────────────────────────────────────────
+  // 占位名 IconPlusIcPublicTransverseRectangleTemplate 已从图标方案废弃——IconPlus 一律走 normalizeIconPlusName
+  // 公式直算源 ic_... 名为真实 IconPlusIc* 导出名（match-icons.cjs --apply 自动落）。产物 src/ 任何位置出现该
+  // 占位标识符即硬 FAIL（实测回归：LLM 不跑 --apply、手改时把占位当"已知安全"默认套到所有 ic_ 站点）。
+  const PLACEHOLDER = 'IconPlusIcPublicTransverseRectangleTemplate';
+  const placeholderPresent = [];
+  for (const file of files) {
+    if (rel(file).includes('/shared/Icon/')) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const re = /\bIconPlusIcPublicTransverseRectangleTemplate\b/g;
+    let pm;
+    while ((pm = re.exec(text)) !== null) {
+      placeholderPresent.push({
+        file: rel(file), line: lineOfOffset(text, pm.index),
+        issue: 'PLACEHOLDER_PRESENT',
+        detail: `产物出现已废弃的占位名 ${PLACEHOLDER}——IconPlus 占位概念已删，凡 <IconPlus name> 站点必走 normalizeIconPlusName 公式直算源 ic_... 名为真实 IconPlusIc* 导出名。修复：跑 node scripts/match-icons.cjs <工程根> --apply（幂等，已转站点跳过）；或手工把占位改成公式直算的真实 IconPlusIc* 导出名。`,
+      });
+    }
+  }
+
   // 报告
   console.log('[check-icon-plus] IconPlus 转换残留 + 改写回归校验报告');
   console.log(`  扫描范围: src/（${files.length} 个文件；<Icon src> SVG 站点合法不报、已排除 src/shared/Icon/）`);
-  console.log(`  RESIDUAL_ICONPLUS: ${residual.length} 处；PROP_DROPPED_ON_ICON_REWRITE: ${propDropped.length} 处；TERNARY_WRAP_LOST: ${ternaryWrapLost.length} 处；ICONCOLOR_STRING: ${iconColorString.length} 处`);
+  console.log(`  RESIDUAL_ICONPLUS: ${residual.length} 处；PROP_DROPPED_ON_ICON_REWRITE: ${propDropped.length} 处；TERNARY_WRAP_LOST: ${ternaryWrapLost.length} 处；ICONCOLOR_STRING: ${iconColorString.length} 处；PLACEHOLDER_PRESENT: ${placeholderPresent.length} 处`);
   if (residual.length) {
     console.log('');
     for (const r of residual) {
@@ -363,16 +387,24 @@ function main() {
       console.log(`      ${c.detail}`);
     }
   }
-  if (residual.length || propDropped.length || ternaryWrapLost.length || iconColorString.length) {
+  if (placeholderPresent.length) {
+    console.log('');
+    for (const p of placeholderPresent) {
+      console.log(`  ✗ ${p.file}:${p.line}  [${p.issue}]`);
+      console.log(`      ${p.detail}`);
+    }
+  }
+  if (residual.length || propDropped.length || ternaryWrapLost.length || iconColorString.length || placeholderPresent.length) {
     console.log('');
     console.log('修复：');
-    console.log('  RESIDUAL_ICONPLUS：追源闭集转静态 import，或真 OPEN 手选真实 IconPlusIc* / 占位 IconPlusIcPublicTransverseRectangleTemplate。');
+    console.log('  RESIDUAL_ICONPLUS：追源闭集转静态 import；真 OPEN（无 ic_ 名）按业务语义手选真实 IconPlusIc*（禁占位、禁臆造）。');
     console.log('  PROP_DROPPED_ON_ICON_REWRITE：给报出的暗色切换图标补回 onClick={fn}（+ title/role/tabIndex 等 a11y props），见 Icon.md「⚠️ 硬约束：改写 <IconPlus> 调用点必须保留原 DOM/交互 props」。');
     console.log('  TERNARY_WRAP_LOST：条件式图标在 JSX 子节点位漏包外层 {}——整体用 {} 包裹，如 {cond ? <IconPlusIc…/> : <IconPlusIc…/>}，见 Icon.md「<IconPlus name={X}/> 改写的 {} 上下文规则」。');
     console.log('  ICONCOLOR_STRING：iconColor 改成数组形式——彩色 iconColor={[\'#hex\']}；无色继承文字 iconColor={[\'currentcolor\']}（小写），见 Icon.md prop 映射「color→iconColor 恒为数组」。');
+    console.log('  PLACEHOLDER_PRESENT：占位名 IconPlusIcPublicTransverseRectangleTemplate 已废弃——跑 node scripts/match-icons.cjs <工程根> --apply，或手工把占位改成公式直算的真实 IconPlusIc* 导出名。');
     process.exit(1);
   } else {
-    console.log('  无残留 <IconPlus name> 站点、无图标改写 props 丢失、无条件式漏包 {}、无 iconColor 字符串——PASS');
+    console.log('  无残留 <IconPlus name> 站点、无图标改写 props 丢失、无条件式漏包 {}、无 iconColor 字符串、无占位名出现——PASS');
   }
 }
 

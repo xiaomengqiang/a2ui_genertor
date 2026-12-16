@@ -20,7 +20,7 @@ description: >-
 | **3. 搬代码 + 修路径 + 暗色转换 + i18n 接线** | 把源项目 `src/` 独立文件搬进 `src/`；修正 `./src/...` → `./...` 相对导入；`app.jsx` 搬入时删除 antd `ConfigProvider` + `theme.darkAlgorithm`，换成 eview **双轨** 类名切换 useEffect（html `.dark` + body `aui3_1_dark`）；按 `i18nScenario` 做 i18n 静态接线（删 antd locale 文件；scenario B 合并业务包到 `main.jsx`；scenario C 留步骤 6b） | 代码就位，import 正确，暗色已转，i18n A/B 接线完成 | 派发 general 子 agent |
 | **4. import 验证** | 跑 `check-relative-imports.cjs` 静态检查；结果写入 `.conversion-result.json`，FAIL 循环修复（≤5 轮）；通过后更新 `.umd-conversion.json` 的 `verification` 字段 | `verification.relativeImports=PASS` | 子 agent（步骤 3 续做） |
 | **5. 生成迁移计划** | 跑 `build-migration-plan.cjs`：读 `.umd-conversion.json` 的 `antdComponents` + 本 skill `references/component-mapping.md`，按完整 pattern 精确匹配（先 `Checkbox.Group` 再回退 `Checkbox`）自动给每组件分类（A/B）+ eview-react 替换名 + importPath（含 @/shared/ 包壳检测 + `SHELL_COMPONENTS` 硬编码兜底）+ shellComponent 标志 + 完整 keyDiffs（映射表原文）+ ref 指引 + 涉及文件，写入 `migrationPlan` 字段；同时写入 `globalRef`（静态拼写异常 + 回调签名速查表）；`ipInputCallSites`/`chartCallSites` 非空时自动注入 IPInput/Chart 迁移行（含 `sharedFilesToRemove` 与 `a2ui: true`/`theme` 补全提醒）。**始终执行**——不依赖步骤 4 PASS，`antdComponents` 在步骤 2 已就绪 | migrationPlan + globalRef 就绪 | 主 agent 跑脚本 |
-| **6a. 图标转换** | 主 agent 提取精简计划文件后派发（无图标站点时跳过不派发）；子 agent 跑 `match-icons.cjs --apply`（auto-转闭合形态：字面量/常量/扁平三元/链式三元/数组/对象地图/wrapper——名经 `normalizeIconPlusName` 公式直算源 `ic_...` 名为真实 `IconPlusIc*` 导出名）、residual 逐条 LLM 判定（untraced 跨边界追源转静态 import / 真 OPEN 手选真名或占位）、收尾跑 `check-icon-plus.cjs` + `check-jsx-extension.cjs --fix` 自净 | 图标全部转静态 import（残留 `<IconPlus name>` 为 0） | 派发 general 子 agent |
+| **6a. 图标转换** | 主 agent 提取精简计划文件后派发（无图标站点时跳过不派发）；子 agent 跑 `match-icons.cjs --apply`（auto-转闭合形态：字面量/常量/扁平三元/链式三元/数组/对象地图/wrapper——名经 `normalizeIconPlusName` 公式直算源 `ic_...` 名为真实 `IconPlusIc*` 导出名）、residual 逐条 LLM 判定（untraced 跨边界追源转静态 import / 真 OPEN 按业务语义手选真实 IconPlusIc*）、收尾跑 `check-icon-plus.cjs` + `check-jsx-extension.cjs --fix` 自净 | 图标全部转静态 import（残留 `<IconPlus name>` 为 0） | 派发 general 子 agent |
 | **6b. 逐组件替换** | 派发（6a 完成后）；子 agent 按 `migrationPlan` 逐组件替换（A 类改 props/导入，B 类手写，Select 多形态分流）；Chart 迁移到 `@nce/eview-react/Chart`（option 必含 `a2ui: true` + `theme`）；scenario C 的 i18n 决策（keep i18next vs 迁 react-intl）由子 agent 按 i18n-migration.md §3 规则自决 | 组件代码全部替换，antd 残留 import 为 0 | 派发 general 子 agent |
 | **7. 终验证（机器兜底门禁）** | 必跑 22 个 check 脚本——**纯静态检查，不跑 npm install**；结果写入 `.migration-result.json`，FAIL 循环修复（≤5 轮，按失败项归因续接 6a/6b 子 agent） | PASS + advisory 逐条回应 | 主 agent（跑脚本判定） |
 
@@ -215,10 +215,10 @@ skill 目录：<skill目录>
 前置：读 <目标工程根>/.migration-plan.json 的 iconPlusCallSites 字段（步骤 2 预扫的调用点清单：文件 + 行号 + name 值 + 类型）。
 
 操作：
-1. 跑 node <skill目录>/scripts/match-icons.cjs <目标工程根> --apply（auto-转闭合形态：字面量/常量/扁平三元/链式三元/数组/对象地图/wrapper；名经 normalizeIconPlusName 公式直算源 ic_... 名为真实 IconPlusIc* 导出名；链式/嵌套三元与未追源 → residual；--apply 是转换步骤不是可选，scan-only 不作为转换手段）
-2. residual 逐条按 <skill目录>/references/components/Icon.md §residual 处理（跨边界追源闭集两半同改转静态 import / 真 OPEN 后端字段手选真实 IconPlusIc* 或占位 IconPlusIcPublicTransverseRectangleTemplate / @ant-design/icons 残留手选真实名替换）；残留 <IconPlus name> 站点即未转换缺陷
+1. **先跑** node <skill目录>/scripts/match-icons.cjs <目标工程根> --apply（auto-转闭合形态：字面量/常量/扁平三元/链式三元/数组/对象地图/wrapper；名经 normalizeIconPlusName 公式直算源 ic_... 名为真实 IconPlusIc* 导出名；链式/嵌套三元与未追源 → residual；--apply 是转换步骤不是可选，scan-only 不作为转换手段）。**凡源 name 是 `ic_...` 形式的站点一律由脚本公式直算落真实 `IconPlusIc*` 导出名——不要手改、不要用任何兜底名替代**（AI 不得臆造名、无需判断公式产出对不对）；脚本幂等，已转站点跳过。
+2. residual 逐条按 <skill目录>/references/components/Icon.md §residual 处理（跨边界追源闭集两半同改转静态 import / 真 OPEN 后端字段按业务语义手选真实 IconPlusIc*（禁占位、禁臆造）/ @ant-design/icons 残留手选真实名替换）；残留 <IconPlus name> 站点即未转换缺陷
 3. 收尾两跑：
-   - node <skill目录>/scripts/check-icon-plus.cjs <目标工程根>（拦残留 <IconPlus name> / PROP_DROPPED_ON_ICON_REWRITE 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色）
+   - node <skill目录>/scripts/check-icon-plus.cjs <目标工程根>（拦残留 <IconPlus name> / PROP_DROPPED_ON_ICON_REWRITE 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色 / PLACEHOLDER_PRESENT 占位名出现）
    - residual 手改后必跑 node <skill目录>/scripts/check-jsx-extension.cjs <目标工程根> --fix 自净（residual 手改注入 .js/.ts 的 JSX，match-icons 的 renameJsxFiles 覆盖不到）
 4. 禁动范围：只处理 <IconPlus name> 站点、@ant-design/icons 导入、按 Icon.md 剥「纯图标 Button/IconButton 外壳」（props 原样搬到新 <IconPlusIc*>）、CSS-mask <Icon src> SVG 站点原样保留不动——除此之外不改任何 antd 组件导入与 JSX 标签（组件替换是后续 6b 步骤的工作）
 
@@ -287,7 +287,7 @@ skill 目录：<skill目录>
 17. `check-group-jsx.cjs`（**硬 FAIL**——`<Checkbox.Group>`/`<Radio.Group>` 残留）
 18. `check-divmessage.cjs`（**硬 FAIL**——type 非 `{default/success/error/warn}` 枚举 + 命令式 `message.xxx()` 残留）
 19. `check-select-form.cjs`（**硬 FAIL**——Select 系形态错配）
-20. `check-icon-plus.cjs`（**硬 FAIL**——残留 `<IconPlus name>` 未转 / 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色）
+20. `check-icon-plus.cjs`（**硬 FAIL**——残留 `<IconPlus name>` 未转 / 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色 / PLACEHOLDER_PRESENT 占位名出现）
 21. `check-jsx-extension.cjs`（**硬 FAIL**——`.js`/`.ts` 承载 JSX；命中可 `--fix` 自动改名 + 修引用后重跑）
 22. `check-datepicker-format.cjs`（硬 FAIL + advisory——FORMAT_INVALID / RANGE_TYPE_INVALID / ANTD_PROP_RESIDUE）
 

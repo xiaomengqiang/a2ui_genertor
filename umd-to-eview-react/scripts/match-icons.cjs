@@ -25,8 +25,8 @@
  *
  * residual（交 LLM 手工）：
  *   - untraced：name={IDENT.field} 追不到同文件/跨文件静态容器，或 name={prop}/name={state} 跨边界 ——
- *     LLM 按 closed-set 原则追源：闭集→转静态 import；真 OPEN（后端自由取值）→ 手选真实 IconPlusIc* 或占位
- *     IconPlusIcPublicTransverseRectangleTemplate（已知真实导出，硬编码常量，由 LLM 显式选）。
+ *     LLM 按 closed-set 原则追源：闭集→转静态 import；真 OPEN（后端自由取值、无 ic_ 名）→ 按业务语义手选一个
+ *     真实 IconPlusIc* 导出名（占位概念已废弃——禁用占位、禁臆造名）。
  *   - @ant-design/icons 残留用法（源已禁用，仅作兜底扫描）：无法由公式推出 ic_ 名，报 residual 交 LLM 手选替换。
  *
  * 残留 <IconPlus name=...> 站点 = 未转换缺陷（check-icon-plus.cjs 硬 FAIL）。
@@ -59,10 +59,6 @@ const path = require('path');
 // ─── 常量 ───────────────────────────────────────────────────────────────────
 
 const EXTS = new Set(['.js', '.jsx', '.ts', '.tsx']);
-
-// 占位图标（真 OPEN 后端字段无 ic_ 名时，由 LLM 显式手选兜底；已知真实 @hui/icon-plus 导出）。
-// 本脚本**不自动落**占位——仅作文档/LLM 参考常量。untraced 站点一律报 residual 交 LLM。
-const PLACEHOLDER_COMPONENT = 'IconPlusIcPublicTransverseRectangleTemplate';
 
 // ─── 命令行 ─────────────────────────────────────────────────────────────────
 
@@ -893,7 +889,7 @@ function reportConsole(scan, byName) {
     console.log('');
     console.log(`? residual（交 LLM 手工；残留 <IconPlus name> = check-icon-plus 硬 FAIL）: ${totalResidual} 处`);
     if (untraced.length) {
-      console.log(`  追不到源（untraced，交 LLM 按 closed-set 原则追源：闭集→转静态 import / 真 OPEN→手选真实 IconPlusIc* 或占位 ${PLACEHOLDER_COMPONENT}）: ${untraced.length} 处`);
+      console.log(`  追不到源（untraced，交 LLM 按 closed-set 原则追源：闭集→转静态 import / 真 OPEN（无 ic_ 名）→按业务语义手选真实 IconPlusIc*，禁占位）: ${untraced.length} 处`);
       for (const r of untraced) {
         console.log(`    ${rel(r.file)}:${r.line}  name={${r.expr}}  [${r.reason}]`);
         console.log(`      - ${r.original.trim()}`);
@@ -1251,7 +1247,7 @@ function main() {
     chainedTernarySites: [],
     variableSites: [],
     dataIconSites: [],
-    untracedSites: [], // 追不到源（跨边界 props/useMemo/推入函数）→ 交 LLM 按 closed-set 判：闭集→转 / 真 OPEN→手选真名或占位
+    untracedSites: [], // 追不到源（跨边界 props/useMemo/推入函数）→ 交 LLM 按 closed-set 判：闭集→转 / 真 OPEN（无 ic_ 名）→按业务语义手选真实 IconPlusIc*，禁占位
     propWrapperSites: [], // 图标-prop wrapper（自动改写）：调用点 icon= → icon={<IconPlusIc…/>} + 内部 → {icon}
     propWrapperResidual: [], // 安全闸 wrapper（任一调用方不可静态解析）→ 整组交 LLM
     antdSites: [], // @ant-design/icons 残留用法（源已禁用，作兜底）

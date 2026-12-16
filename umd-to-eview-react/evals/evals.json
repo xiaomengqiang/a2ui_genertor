@@ -137,6 +137,7 @@
         ".js 文件塞进 <IconPlusIc…/> 元素后转 .jsx",
         "iconSize 原样透传源 size（支持 rem/px/数字，不转换）",
         "iconColor 恒为数组形式（无 color 传 ['currentcolor']、有 color 传 ['#hex']），NOT 字符串 \"#hex\"/\"currentcolor\"",
+        "凡源 name 是 ic_... 形式的站点转真实 IconPlusIc* 导出名（normalizeIconPlusName 公式直算，IconPlus 一律走公式直算，AI 不臆造/不判断公式产出对不对）",
         "CSS-mask <Icon src=...> SVG 站点原样保留不动（不转 icon+）"
       ]
     },

@@ -82,7 +82,7 @@ function normalizeIconPlusName(name) {
 
 - 源名忠实直算：`ic_...` 形式保证公式产出真实 `@hui/icon-plus` 导出名，**不臆造名**。
 - 所有叶子字面量 `resolveLeaf(name) = { status: 'confirmed', componentName: normalizeIconPlusName(name) }`，直接落静态 import。
-- **占位 `IconPlusIcPublicTransverseRectangleTemplate`** 是已知的真实 `@hui/icon-plus` 导出（硬编码常量），仅供 LLM 对真 OPEN 后端字段显式选择兜底（见 §residual）。
+- **凡源 name 是 `ic_...` 形式（字面量或可追源闭集），一律走 `normalizeIconPlusName` 公式直算为真实 `IconPlusIc*` 导出名。** `match-icons.cjs --apply` 自动处理全部 `ic_` 字面量 / 闭集动态形态——先跑脚本，产物即正确导出名。**AI 不得臆造名、不得判断公式产出对不对、不得用任何"兜底名"替代**——公式是权威，源 `ic_...` 名直算即真实导出。
 - antd `@ant-design/icons` 用法（源已禁用，恒 `[]`）由残留兜底：`check-imports.cjs` 的 `ICONS_RESIDUAL` 拦；这些站点无法由公式推 `ic_` 名，交 LLM 手选真实 `IconPlusIc*` 替换。
 
 ---
@@ -128,7 +128,7 @@ const data = [
 - **整组全改写**：数组内每个 `icon: "ic_..."` 字段都改写为 `<IconPlusIc*/>` 元素（直算名）。源名恒是 `ic_...` 形式，公式必产出真实导出名，**无"未命中"**；保证 render `{t.icon}` 永远拿到 React 元素，不出现"一半字符串一半元素"的中间态。
 - **render 站点按上下文替换**：`<IconPlus name={EXPR}/>` → `EXPR`（箭头隐式返回体 / prop 表达式容器 / 括号位）或 `{EXPR}`（独立 JSX 子节点 `<div><IconPlus/></div>`）。EXPR 即原表达式（`t.icon` / `MENU[0].icon`）。
 - **`size`/`color`/`variant`**：取自 render 站点，透传进 data 元素的 `iconSize`/`iconColor`/`type`。
-- **绑不到静态数组源**（`IDENT` 非循环变量、也非任何已扫文件中的 `const ARR = [...]`；或数组含非字符串字面量字段，集合不封闭；或跨文件同名多名歧义）→ **untraced**：脚本保留残留 `<IconPlus name={IDENT.field}/>`（编译错误即信号），报 `untracedSites` 段交 LLM 追源转静态 import（闭集）或手选真名/占位（真 OPEN）。
+- **绑不到静态数组源**（`IDENT` 非循环变量、也非任何已扫文件中的 `const ARR = [...]`；或数组含非字符串字面量字段，集合不封闭；或跨文件同名多名歧义）→ **untraced**：脚本保留残留 `<IconPlus name={IDENT.field}/>`（编译错误即信号），报 `untracedSites` 段交 LLM 追源转静态 import（闭集）或按业务语义手选真实 `IconPlusIc*`（真 OPEN、无 `ic_` 名，禁占位、禁臆造）。
 - **`.js`→`.jsx`**：data 文件塞进 `<IconPlusIc…/>` 元素即引入 JSX，`--apply` 自动把该 `.js` 转 `.jsx`（`.ts`→`.tsx`），并修引用方显式 `.js`/`.ts` 扩展名 import。
 - **SelectCard 例外**：若该数组是 `SelectCard` 的 `data`（形状 `{ value, text, disable?, tipsText? }`，**无 `icon` 字段**），不要保留独立 `icon` key——把 icon+ 元素并入 `text`，包 `<div style={{ display: "inline-flex", alignItems: "center", gap: "6px", lineHeight: 0 }}>{icon} {text}</div>` 作为新 `text`、删 `icon` 字段；`iconSize` 默认 `"0.875rem"`、`iconColor={['currentcolor']}`。见 [SelectCard.md](SelectCard.md) §选项图标。
 
@@ -229,7 +229,7 @@ const items = useMemo(() => [{ icon: <IconPlusIcPublicShoppingCart iconSize="1re
 
 **wrapper 内部** `<IconPlus name={icon} size="0.75rem"/>` → `{icon}` / 裸 `icon`，按上文 `<IconPlus name={X}/>` 的 `{}` 上下文规则判：JSX 子节点位（`<span><IconPlus name={icon}/></span>`）→ `{icon}`；三元分支位（`{icon ? <IconPlus name={icon}/> : null}`）→ 裸 `icon`（结果 `{icon ? icon : null}`，LLM 可精简为 `{icon}`）。`icon` prop 契约由「字符串名」变「ReactNode」。
 
-**安全闸**：若某 wrapper 存在任一**不可静态解析**的 `icon={expr}` 调用方（链式/嵌套三元、未命中常量的裸标识符、成员表达式追不到容器源），**整组跳过自动改写**——wrapper 内部 `<IconPlus name={icon}/>` 保留（编译错误即信号），调用方维持原样，报告 `propWrapperResidual`/`untracedSites` 交 LLM。wrapper 内部与调用方强耦合（内部转透传后，传字符串的调用方会渲染成文本、传元素的调用方又要求内部透传，二者必须同态，任一不可解析即整组 untraced）。LLM residual：`expr` 追源到闭合集→按本节结构形态法改写两半转静态 import；真 OPEN（后端自由取值）→手选真实 `IconPlusIc*` 或占位（见 §residual）。
+**安全闸**：若某 wrapper 存在任一**不可静态解析**的 `icon={expr}` 调用方（链式/嵌套三元、未命中常量的裸标识符、成员表达式追不到容器源），**整组跳过自动改写**——wrapper 内部 `<IconPlus name={icon}/>` 保留（编译错误即信号），调用方维持原样，报告 `propWrapperResidual`/`untracedSites` 交 LLM。wrapper 内部与调用方强耦合（内部转透传后，传字符串的调用方会渲染成文本、传元素的调用方又要求内部透传，二者必须同态，任一不可解析即整组 untraced）。LLM residual：`expr` 追源到闭合集→按本节结构形态法改写两半转静态 import；真 OPEN（后端自由取值、无 `ic_` 名）→按业务语义手选真实 `IconPlusIc*`（禁占位、禁臆造，见 §residual）。
 
 ---
 
@@ -238,7 +238,7 @@ const items = useMemo(() => [{ icon: <IconPlusIcPublicShoppingCart iconSize="1re
 `match-icons.cjs` 的 `untracedSites` / `propWrapperResidual` 是脚本盲区（跨组件数据流、链式嵌套三元、追不到容器源），交 LLM 在会话内逐条复核：
 
 - **闭合集**（useMemo 字面量 / seed 数组 / 推入函数调用点字面量 / 跨文件静态数组 / 跨文件对象地图）→ 按 §结构形态法两半同改转静态 import（直算 `ic_...` 名）。
-- **真 OPEN**（`name={row.iconField}` 后端接口响应字段自由取值，无 `ic_...` 名）→ LLM 手选一个真实 `@hui/icon-plus` 导出名（如业务相关的 `IconPlusIcPublic*`），或用占位 `IconPlusIcPublicTransverseRectangleTemplate` 显式兜底（占位是已知真实导出，硬编码常量，由 LLM 显式选）。残留 `<IconPlus name>` 站点 = 未转换缺陷。
+- **真 OPEN**（`name={row.iconField}` 后端接口响应字段自由取值，无 `ic_...` 名）→ 按业务语义手选一个真实 `@hui/icon-plus` 导出名（如业务相关的 `IconPlusIcPublic*`），**禁用占位、禁臆造名**。残留 `<IconPlus name>` 站点 = 未转换缺陷。
 - **antd 残留**（`@ant-design/icons`）→ 无 `ic_` 名可直算，交 LLM 手选真实 `IconPlusIc*` 替换。
 
 > 残留 `<IconPlus name=...>` 站点（未转静态 import）由 `check-icon-plus.cjs` 的 `RESIDUAL_ICONPLUS` 检查硬 FAIL 拦截。每处 residual 必须有追源结论（源在哪、字面量集合、是否闭合、为何 OPEN），不得空泛写「跨组件边界」了事。
@@ -373,7 +373,7 @@ icon: group.icon
 //                              + import { IconPlusIcPublicShoppingCart } from '@hui/icon-plus' 注入源文件（.js→.jsx 若引入 JSX）
 //         消费 {c.icon} 不动（此时已是 React 元素）
 //   match-icons.cjs 追不到 useMemo / 跨 props 源（标 untraced）→ 按 §跨组件边界 recipe 手工追源两半同改；
-//   check-icon-plus.cjs 拦残留 <IconPlus name> 站点 + props 丢失 + iconColor 字符串（非数组）。
+//   check-icon-plus.cjs 拦残留 <IconPlus name> 站点 + props 丢失 + iconColor 字符串（非数组）+ 占位名出现（已废弃）。
 ```
 
 ## 5. API 速查
