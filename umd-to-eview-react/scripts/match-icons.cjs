@@ -442,7 +442,9 @@ function hasNonLiteralField(text, arrOpenIdx, fieldName) {
   return false;
 }
 
-// 由 render 站点 props + 语境 + 组件名，拼 data 数组里 `icon: <Comp iconSize=… />` 元素（复用 sizeSnippet 的尺寸透传）。
+// 由 props + 语境 + 组件名，拼 <Comp iconSize=… iconColor=… type=… …/> 元素（复用 sizeSnippet 的尺寸透传）。
+// 两处用：①直接数据数组的 render 站点（componentName = "IDENT.Icon"，props 挂在 render 站点）；
+// ②wrapper 调用点 icon={…} / wrapper member 数组项（componentName = 真实 IconPlusIc*，element 作 prop 值/数组项）。
 function buildDataIconElement(componentName, props, context) {
   const out = [`iconSize=${sizeSnippet(props, context)}`];
   out.push(props.color ? `iconColor={['${props.color}']}` : `iconColor={['currentcolor']}`);
@@ -454,12 +456,8 @@ function buildDataIconElement(componentName, props, context) {
   return `<${componentName} ${out.join(' ')} />`;
 }
 
-// render 站点 <IconPlus name={EXPR} …/> 的替换串（EXPR 如 t.icon / MENU[0].icon）。按上下文判 {}：
-// 仅 JSX 子节点位包 {EXPR}（开标签 '>' 或前一个 {expr} 的 '}'）；其余表达式位（三元分支/对象值/数组元素/
-// prop 容器/箭头体/return 等）裸 EXPR——否则 {} 落到非子节点位会被解析为对象字面量/块语句报错。
-function dataRenderReplacement(expr, text, offset) {
-  return wrapIfNeeded(expr, text, offset);
-}
+// （直接数据数组的 render 站点现改为 <IDENT.Icon …/> 整标签替换，由 buildDataIconElement 直接产出，
+//  不再需要按上下文判 {} 包裹的成员表达式替换串。）
 
 // 解析默认 import（`import items from 'PATH'`）定位到 textCache 中的实际文件。
 function resolveImportFile(localName, renderText, renderFile, textCache, srcDir) {
@@ -857,13 +855,17 @@ function reportConsole(scan, byName) {
   // 数据数组图标
   if (scan.dataIconSites && scan.dataIconSites.length) {
     console.log('');
-    console.log(`数据数组/对象地图图标（icon: "ic_..." → icon: <IconPlusIc…/> 塞进 data + render → {IDENT.FIELD}）: ${scan.dataIconSites.length} 处`);
+    console.log(`数据数组/对象地图图标（FIELD:"ic_..." 保留 + 新增 Icon: <组件引用>，render <IconPlus name={IDENT.field}/> → <IDENT.Icon …/>；wrapper member 走 element 透传）: ${scan.dataIconSites.length} 处`);
     for (const d of scan.dataIconSites) {
       const sameFile = d.arrayFile === d.renderFile;
-      console.log(`  ${rel(d.renderFile)}:${d.renderLine}  ${d.renderExpr} ← 容器 ${d.arrayName}（${sameFile ? '同文件' : rel(d.arrayFile)}）`);
+      console.log(`  ${rel(d.renderFile)}:${d.renderLine}  ${d.renderExpr} ← 容器 ${d.arrayName}（${sameFile ? '同文件' : rel(d.arrayFile)}）${d.mode === 'iconRef' ? '' : ' [element 透传]'}`);
       console.log(`    - render ${d.renderOriginal.trim()}  → ${d.renderReplacement}`);
       for (const e of d.entries) {
-        console.log(`    + ${d.fieldName}: "${e.value}" → ${e.element}`);
+        if (d.mode === 'iconRef') {
+          console.log(`    + 保留 ${d.fieldName}: "${e.value}"  新增 Icon: ${e.componentName}`);
+        } else {
+          console.log(`    + ${d.fieldName}: "${e.value}" → ${e.element}`);
+        }
       }
     }
   }
@@ -962,7 +964,7 @@ function writeJson(scan, byName, outPath) {
     return {
       renderFile: rel(d.renderFile), renderLine: d.renderLine,
       arrayFile: rel(d.arrayFile), sameArrayAndRenderFile: sameFile,
-      arrayName: d.arrayName, fieldName: d.fieldName, renderExpr: d.renderExpr,
+      arrayName: d.arrayName, fieldName: d.fieldName, renderExpr: d.renderExpr, mode: d.mode || 'element',
       renderOriginal: d.renderOriginal.trim(), renderReplacement: d.renderReplacement,
       entries: d.entries.map((e) => ({ value: e.value, componentName: e.componentName, element: e.element })),
     };
@@ -1054,14 +1056,21 @@ function applyRewrites(scan, byName, srcDir) {
     if (/<IconPlusIc\b/.test(t.tag)) continue; // 幂等
     p.edits.push({ tag: t.tag, offset: t.offset, repl: t.replacement });
   }
-  // 数据数组图标站点：数组里 FIELD:"ic_..." → FIELD:<Comp .../>（在 arrayFile），render <IconPlus name={t.field}/> → {t.field}（在 renderFile）
+  // 数据数组图标站点：
+  //  · mode='iconRef'（直接数据数组）：保留原字段 FIELD:"ic_..."，追加 Icon: <组件引用>（arrayFile）；render <IconPlus name={IDENT.field}/> → <IDENT.Icon …/>（renderFile）
+  //  · mode='element'（wrapper member）：FIELD:"ic_..." → FIELD:<Comp …/> 元素（arrayFile）；render <IconPlus name={icon}/> → {icon}（wrapper 内部）
   for (const d of scan.dataIconSites || []) {
     const ap = plan(d.arrayFile);
     for (const e of d.entries) {
       ap.imports.add(e.componentName);
-      // 幂等：raw 已被改写（不再含字符串字面量形态）→ 跳过
-      if (!new RegExp(`${d.fieldName}\\s*:\\s*["']`).test(e.raw)) continue;
-      ap.edits.push({ tag: e.raw, offset: e.offset, repl: e.element });
+      if (d.mode === 'iconRef') {
+        // 幂等：raw 后已跟 , Icon: → 跳过（原字段保留，只追加 Icon 字段）
+        ap.edits.push({ tag: e.raw, offset: e.offset, repl: e.element, idempotentTailRe: /^\s*,\s*Icon\s*:/ });
+      } else {
+        // 幂等：raw 已被改写（不再含字符串字面量形态）→ 跳过
+        if (!new RegExp(`${d.fieldName}\\s*:\\s*["']`).test(e.raw)) continue;
+        ap.edits.push({ tag: e.raw, offset: e.offset, repl: e.element });
+      }
     }
     const rp = plan(d.renderFile);
     if (!/<IconPlus\b/.test(d.renderTag)) continue; // 幂等：render tag 已不含 <IconPlus
@@ -1095,6 +1104,11 @@ function applyRewrites(scan, byName, srcDir) {
       if (idx === -1) idx = text.indexOf(e.tag);
       if (idx === -1) continue;
       if (seenFrom.has(idx)) continue;
+      // 幂等尾检查（直接数据数组 entry：raw 保留，只追加 Icon 字段；raw 后已跟 , Icon: → 跳过，避免重复追加）
+      if (e.idempotentTailRe) {
+        const tail = text.slice(idx + e.tag.length, idx + e.tag.length + 30);
+        if (e.idempotentTailRe.test(tail)) continue;
+      }
       seenFrom.add(idx);
       resolved.push({ from: idx, to: idx + e.tag.length, repl: e.repl });
     }
@@ -1428,21 +1442,23 @@ function main() {
       });
       continue;
     }
-    // 逐字面量直算 → IconPlusIc* 元素
+    // 逐字面量直算 → IconPlusIc* 组件引用。原字段（icon/name/任何名）原样保留（name 在代码里还有用途），
+    // 新增 Icon: <组件引用>（bare ref，不带 props）；props（size/color/variant/passthrough）移到 render 站点。
     const props = extractIconProps(site.tag);
     const context = detectContext(renderText, site.offset);
     const resolved = entries.map((e) => {
       const m = byName[e.value] ? byName[e.value].match : resolveLeaf(e.value);
       const componentName = m.componentName;
-      const element = `${site.fieldName}: ${buildDataIconElement(componentName, props, context)}`;
+      const element = `${e.raw}, Icon: ${componentName}`;
       return { value: e.value, offset: e.offset, raw: e.raw, componentName, element };
     });
-    const renderRepl = dataRenderReplacement(site.expr, renderText, site.offset);
+    // render <IconPlus name={IDENT.field} size=.. color=.. variant=.. …/> → <IDENT.Icon iconSize=.. iconColor=.. type=.. …/>（props 挂到 render 站点）
+    const renderRepl = buildDataIconElement(`${site.root}.Icon`, props, context);
     scan.dataIconSites.push({
       renderFile: site.file, renderLine: site.line, renderOffset: site.offset, renderTag: site.tag,
       renderOriginal: site.tag, renderReplacement: renderRepl, renderExpr: site.expr,
       arrayFile: containerFile, arrayName: containerName, fieldName: site.fieldName, root: site.root,
-      directArray: directContainer, entries: resolved,
+      directArray: directContainer, mode: 'iconRef', entries: resolved,
     });
   }
 
@@ -1617,7 +1633,7 @@ function main() {
             renderFile: wrapperFile, renderLine: wrapperLine, renderOffset, renderTag, renderOriginal: renderTag,
             renderReplacement: internalReplacement, renderExpr: 'icon',
             arrayFile: c.decl.containerFile, arrayName: c.containerName, fieldName: c.fieldName, root: c.ident, directArray: c.directContainer,
-            entries,
+            mode: 'element', entries,
           });
           hasConvertCaller = true;
         }

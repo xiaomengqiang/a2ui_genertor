@@ -130,14 +130,15 @@
       "assertions": [
         "字面量 <IconPlus name=\"ic_public_search\"/> 替换为 <IconPlusIcPublicSearch iconSize={14} iconColor={['currentcolor']} />（normalizeIconPlusName 直算）",
         "import { IconPlusIcPublicSearch } from '@hui/icon-plus'（NOT @ant-design/icons）",
-        "数据数组 icon: \"ic_...\" 字段改写为 icon: <IconPlusIc…/> 元素（直算真实组件名，源名恒 ic_... 形式无未命中）",
-        "render <IconPlus name={t.icon}/> 改 {t.icon}（JSX 子节点位包 {}，箭头隐式返回位裸 t.icon）",
+        "数据数组原字段（icon/name/任何名）原样保留（name 在代码里还有用途如 key/route），新增 Icon: <公式组件引用>（bare ref 不带 props，如 Icon: IconPlusIcPublicServer）",
+        "render <IconPlus name={t.icon} size=.. color=.. variant=../> 改 <t.Icon iconSize=.. iconColor={['#hex'或'currentcolor']} type=../>（props 挂到 render 站点，passthrough onClick/title 也搬过去）",
         "NOT 残留 <IconPlus name= 调用点（全部转静态 import）",
-        "NOT 数据源 icon: \"ic_...\" 字符串字面量残留（半改致渲染文本）",
+        "NOT 数据数组原字段被改写为元素/被删除（半改致渲染文本或丢原字段用途）",
+        "NOT 数据数组 Icon 字段塞进元素或 props（Icon 恒为 bare 组件引用）",
         ".js 文件塞进 <IconPlusIc…/> 元素后转 .jsx",
         "iconSize 原样透传源 size（支持 rem/px/数字，不转换）",
         "iconColor 恒为数组形式（无 color 传 ['currentcolor']、有 color 传 ['#hex']），NOT 字符串 \"#hex\"/\"currentcolor\"",
-        "凡源 name 是 ic_... 形式的站点转真实 IconPlusIc* 导出名（normalizeIconPlusName 公式直算，IconPlus 一律走公式直算，AI 不臆造/不判断公式产出对不对）",
+        "凡源 name（不论 ic_... 形式还是关键词形式如 user/setting-network）一律 normalizeIconPlusName 公式直算落组件名（公式无条件权威，AI 不判形态、不语义比对、不臆造、不判断产出对不对、不用兜底名/近义名替代）",
         "CSS-mask <Icon src=...> SVG 站点原样保留不动（不转 icon+）"
       ]
     },
