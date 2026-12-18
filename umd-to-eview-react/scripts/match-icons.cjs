@@ -236,6 +236,29 @@ function sizeSnippet(props, context) {
   return context === 'button' ? `{14}` : `{16}`; // 无 size 默认
 }
 
+// 源 variant → icon+ 目标 type 映射。
+// ict-coder 源 <IconPlus> variant 取值（5 个，见 umd-structure.md）：lined / filled / two-tone / circle / square。
+// @hui/icon-plus 的 type 合法取值（6 个）：lined / filled / lined-twotone / filled-twotone / round-bg / square-bg。
+// 两套词汇表仅 lined / filled 同名重合；two-tone / circle / square 在 icon+ 里不存在，原样透传会产出非法 type（variant 丢失），
+// 故必须查表映射：two-tone→lined-twotone、circle→round-bg、square→square-bg。lined 为默认省略不挂。
+const VARIANT_TO_TYPE = {
+  'lined': 'lined',
+  'filled': 'filled',
+  'two-tone': 'lined-twotone',
+  'circle': 'round-bg',
+  'square': 'square-bg',
+};
+// 源 variant → icon+ 目标 type；未登记 variant 落 undefined（不挂 type，回落默认 lined）。
+function variantToType(variant) {
+  if (!variant || variant === 'lined') return null;
+  const t = VARIANT_TO_TYPE[variant];
+  if (!t) {
+    // 源出现未登记 variant：保守回落 lined（不挂 type），避免吐非法 type 值导致 variant 丢失。
+    return null;
+  }
+  return t;
+}
+
 // 由源 <IconPlus>/<XxxOutlined> props + 匹配结果 + 语境，生成目标 icon+ 标签
 function buildReplacement(match, props, context) {
   const comp = match.componentName;
@@ -251,10 +274,11 @@ function buildReplacement(match, props, context) {
     out.push(`iconColor={['currentcolor']}`);
   }
 
-  // type：图标类型 variant→type，可选 lined/filled/lined-twotone/filled-twotone/round-bg/square-bg；
-  // lined 是默认（线性）省略不挂，其余 5 值原样透传 type="值"。
-  if (props.variant && props.variant !== 'lined') {
-    out.push(`type="${props.variant}"`);
+  // type：图标类型 variant→type（查表映射，非原样透传——源 variant 词汇与 icon+ type 词汇不一致，见 variantToType）。
+  // 可选 lined(默认省略)/filled/lined-twotone/filled-twotone/round-bg/square-bg。
+  const typeVal = variantToType(props.variant);
+  if (typeVal) {
+    out.push(`type="${typeVal}"`);
   }
 
   // className 透传：字符串字面量保引号，表达式保花括号
@@ -448,7 +472,8 @@ function hasNonLiteralField(text, arrOpenIdx, fieldName) {
 function buildDataIconElement(componentName, props, context) {
   const out = [`iconSize=${sizeSnippet(props, context)}`];
   out.push(props.color ? `iconColor={['${props.color}']}` : `iconColor={['currentcolor']}`);
-  if (props.variant && props.variant !== 'lined') out.push(`type="${props.variant}"`);
+  const typeVal = variantToType(props.variant);
+  if (typeVal) out.push(`type="${typeVal}"`);
   if (props.classNameStr != null) out.push(`className="${props.classNameStr}"`);
   else if (props.classNameExpr != null) out.push(`className={${props.classNameExpr}}`);
   if (props.styleRest) out.push(`style={${props.styleRest}}`);

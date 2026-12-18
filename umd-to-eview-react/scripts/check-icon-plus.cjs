@@ -38,6 +38,12 @@
  *    任何位置出现该标识符即硬 FAIL（实测回归：LLM 不跑 --apply、手改时把占位当"已知安全"默认套到所有 ic_ 站点）。
  *    占位概念已删，IconPlus 一律走 normalizeIconPlusName 公式直算源 ic_... 名为真实 IconPlusIc* 导出名。
  *
+ * 6. INVALID_TYPE：对应 Icon.md prop 映射「variant→type 查表映射（非原样透传）」。icon+ type 合法取值 6 个
+ *    （lined/filled/lined-twotone/filled-twotone/round-bg/square-bg）；ict-coder 源 variant 词汇
+ *    （two-tone/circle/square）与之不一致，match-icons.cjs 的 variantToType 查表映射。本扫描兜底拦残留
+ *    type="circle"/type="square"/type="two-tone"（原样透传旧产物 / LLM 按旧文档惯性手写）及任何非合法值
+ *    ——icon+ 收到非法 type 回落默认态、variant 丢失。
+ *
  * 用法：
  *   node check-icon-plus.cjs <目标工程根>     # 扫描 + 报告；任一违规 exit 1
  *
@@ -135,7 +141,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-h' || a === '--help') {
-      console.error(`用法: node check-icon-plus.cjs <目标工程根>\n  扫残留 <IconPlus name> 站点 + 图标改写 props 丢失 + 条件式漏包 {} + iconColor 字符串 + 占位名出现；任一违规 exit 1`);
+      console.error(`用法: node check-icon-plus.cjs <目标工程根>\n  扫残留 <IconPlus name> 站点 + 图标改写 props 丢失 + 条件式漏包 {} + iconColor 字符串 + 占位名出现 + 非法 type 值；任一违规 exit 1`);
       process.exit(0);
     } else if (!a.startsWith('--')) opts.targetRoot = a;
   }
@@ -355,10 +361,42 @@ function main() {
     }
   }
 
+  // ── 6. 非法 type 值扫描（INVALID_TYPE）──────────────────────────────────────────
+  // icon+ 组件 type 合法取值（6 个）：lined / filled / lined-twotone / filled-twotone / round-bg / square-bg。
+  // ict-coder 源 <IconPlus> variant 词汇（lined/filled/two-tone/circle/square）与 icon+ type 词汇不一致，
+  // match-icons.cjs 的 variantToType 查表映射（two-tone→lined-twotone、circle→round-bg、square→square-bg）。
+  // 本扫描兜底拦残留 type="circle" / type="square" / type="two-tone"（原样透传旧产物 / LLM 按旧文档惯性手写）
+  // 及任何非合法值——icon+ 收到非法 type 会回落默认态，variant 丢失（同"mask 原始模板 URL 丢 variant"类失败）。
+  const VALID_TYPES = new Set(['lined', 'filled', 'lined-twotone', 'filled-twotone', 'round-bg', 'square-bg']);
+  const invalidType = [];
+  const IconPlusReType = /<IconPlusIc[A-Za-z0-9]*\b[\s\S]*?(?:\/>|<\/IconPlusIc[A-Za-z0-9]*>)/g;
+  const typeStrRe = /\btype\s*=\s*(["'])([^"']*)\1/;
+  for (const file of files) {
+    const relFile = rel(file);
+    if (relFile.includes('/shared/Icon/')) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    IconPlusReType.lastIndex = 0;
+    let im;
+    while ((im = IconPlusReType.exec(text)) !== null) {
+      const tag = im[0];
+      const tm = tag.match(typeStrRe);
+      if (tm && !VALID_TYPES.has(tm[2])) {
+        const tagStart = im.index;
+        const typeOffsetInTag = tag.indexOf('type');
+        const line = lineOfOffset(text, tagStart + (typeOffsetInTag >= 0 ? typeOffsetInTag : 0));
+        invalidType.push({
+          file: relFile, line, value: tm[2],
+          issue: 'INVALID_TYPE',
+          detail: `<IconPlusIc*> 上 type="${tm[2]}" 不是 icon+ 合法取值（合法：lined/filled/lined-twotone/filled-twotone/round-bg/square-bg）。源 <IconPlus> variant 词汇（two-tone/circle/square）与 icon+ type 词汇不一致，须查表映射：two-tone→lined-twotone、circle→round-bg、square→square-bg。修复：改成对应合法 type 值（lined 为默认可省略不挂 type）。见 Icon.md prop 映射「variant→type 查表映射」。`,
+        });
+      }
+    }
+  }
+
   // 报告
   console.log('[check-icon-plus] IconPlus 转换残留 + 改写回归校验报告');
   console.log(`  扫描范围: src/（${files.length} 个文件；<Icon src> SVG 站点合法不报、已排除 src/shared/Icon/）`);
-  console.log(`  RESIDUAL_ICONPLUS: ${residual.length} 处；PROP_DROPPED_ON_ICON_REWRITE: ${propDropped.length} 处；TERNARY_WRAP_LOST: ${ternaryWrapLost.length} 处；ICONCOLOR_STRING: ${iconColorString.length} 处；PLACEHOLDER_PRESENT: ${placeholderPresent.length} 处`);
+  console.log(`  RESIDUAL_ICONPLUS: ${residual.length} 处；PROP_DROPPED_ON_ICON_REWRITE: ${propDropped.length} 处；TERNARY_WRAP_LOST: ${ternaryWrapLost.length} 处；ICONCOLOR_STRING: ${iconColorString.length} 处；PLACEHOLDER_PRESENT: ${placeholderPresent.length} 处；INVALID_TYPE: ${invalidType.length} 处`);
   if (residual.length) {
     console.log('');
     for (const r of residual) {
@@ -394,7 +432,14 @@ function main() {
       console.log(`      ${p.detail}`);
     }
   }
-  if (residual.length || propDropped.length || ternaryWrapLost.length || iconColorString.length || placeholderPresent.length) {
+  if (invalidType.length) {
+    console.log('');
+    for (const t of invalidType) {
+      console.log(`  ✗ ${t.file}:${t.line}  type="${t.value}"  [${t.issue}]`);
+      console.log(`      ${t.detail}`);
+    }
+  }
+  if (residual.length || propDropped.length || ternaryWrapLost.length || iconColorString.length || placeholderPresent.length || invalidType.length) {
     console.log('');
     console.log('修复：');
     console.log('  RESIDUAL_ICONPLUS：追源闭集转静态 import；真 OPEN（无 ic_ 名）按业务语义手选真实 IconPlusIc*（禁占位、禁臆造）。');
@@ -402,9 +447,10 @@ function main() {
     console.log('  TERNARY_WRAP_LOST：条件式图标在 JSX 子节点位漏包外层 {}——整体用 {} 包裹，如 {cond ? <IconPlusIc…/> : <IconPlusIc…/>}，见 Icon.md「<IconPlus name={X}/> 改写的 {} 上下文规则」。');
     console.log('  ICONCOLOR_STRING：iconColor 改成数组形式——彩色 iconColor={[\'#hex\']}；无色继承文字 iconColor={[\'currentcolor\']}（小写），见 Icon.md prop 映射「color→iconColor 恒为数组」。');
     console.log('  PLACEHOLDER_PRESENT：占位名 IconPlusIcPublicTransverseRectangleTemplate 已废弃——跑 node scripts/match-icons.cjs <工程根> --apply，或手工把占位改成公式直算的真实 IconPlusIc* 导出名。');
+    console.log('  INVALID_TYPE：type 值不在 icon+ 合法集（lined/filled/lined-twotone/filled-twotone/round-bg/square-bg）——按 variant→type 映射改：two-tone→lined-twotone、circle→round-bg、square→square-bg（lined 默认可省略），见 Icon.md prop 映射「variant→type 查表映射」。');
     process.exit(1);
   } else {
-    console.log('  无残留 <IconPlus name> 站点、无图标改写 props 丢失、无条件式漏包 {}、无 iconColor 字符串、无占位名出现——PASS');
+    console.log('  无残留 <IconPlus name> 站点、无图标改写 props 丢失、无条件式漏包 {}、无 iconColor 字符串、无占位名出现、无非法 type 值——PASS');
   }
 }
 

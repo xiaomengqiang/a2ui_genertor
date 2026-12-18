@@ -58,7 +58,7 @@ import { IconPlusIcPublicFiles, IconPlusIcPublicSun, IconPlusIcPublicMoon } from
 | `name="ic_..."` | 组件名（`normalizeIconPlusName` 直算） | 名即组件，不再作 prop |
 | `size` | `iconSize` | rem/px/数字原样透传，不吸附 |
 | `color` | `iconColor` | **恒为数组**：有 color 包成 `['#hex']`；无 color 传 `['currentcolor']` 继承文字色。禁写字符串 `"#hex"` / `"currentcolor"` |
-| `variant` | `type` | 图标类型，可选 `'lined'`（线性，**默认，不挂 type**）/ `'filled'`（面性）/ `'lined-twotone'`（线性双色）/ `'filled-twotone'`（面性双色）/ `'round-bg'`（圆底托）/ `'square-bg'`（方底托）。源 `variant` 值原样透传到 `type`；`lined` 省略不写 |
+| `variant` | `type` | 图标类型，**查表映射（非原样透传）**：ict-coder 源 variant 词汇 `lined`/`filled`/`two-tone`/`circle`/`square`（5 值，见 [umd-structure.md](../umd-structure.md)）≠ icon+ type 词汇 `lined`/`filled`/`lined-twotone`/`filled-twotone`/`round-bg`/`square-bg`（6 值），仅 `lined`/`filled` 同名重合。映射表：`lined`→省略（默认）、`filled`→`filled`、`two-tone`→`lined-twotone`、`circle`→`round-bg`、`square`→`square-bg`。**禁原样透传** `type="circle"`/`type="square"`/`type="two-tone"`（icon+ 无此取值，回落默认态丢 variant）；未登记 variant 回落 `lined`（省略） |
 | `onClick`/`title`/`aria-*`/`style`/`className`/`id`/`data-*` | 原样透传 | 见 §props 硬约束 |
 
 `match-icons.cjs --apply` 自动处理闭集站点（字面量/常量/扁平三元/链式三元/数据数组/对象地图/wrapper 两半），注入 import + 合并去重 + `.js→.jsx`。residual 跨边界站点交 LLM 手改（见 §residual）。
@@ -131,7 +131,7 @@ const data = [
 
 - **原字段保留 + 新增 `Icon` 字段**：数组内每个 `FIELD: "ic_..."`（或关键词形态 name）原样保留（不改成元素、不删），追加 `Icon: <公式组件名>`（bare 引用，**不带 props**）。**公式无条件直算 name（任何形态）→ 组件名，AI 不判形态、不臆造、不判断产出对错**；`Icon` 恒是组件引用（不是元素），保证 `name` 仍可作字符串用途、`Icon` 作组件用途，不出现"一半字符串一半元素"的中间态。
 - **render 站点整标签替换**：`<IconPlus name={IDENT.field} size=.. color=.. variant=.. …/>` → `<IDENT.Icon iconSize=.. iconColor=.. type=.. …/>`（**props 全挂到 render 站点**，含 passthrough `onClick`/`title`/`key` 等）。组件位是 `IDENT.Icon` 成员表达式（`t.Icon` / `data[0].Icon`），JSX 合法。**不再按 `{}` 上下文判包裹**——整标签替换为 `<IDENT.Icon/>` 元素，本身就是 JSX 节点，无需 `{}`。
-- **`size`/`color`/`variant`**：取自 render 站点，映射成 `iconSize`/`iconColor`（恒数组，无 color 传 `['currentcolor']`）/`type`（`lined` 省略），挂在 render 站点 `<IDENT.Icon/>` 上。
+- **`size`/`color`/`variant`**：取自 render 站点，映射成 `iconSize`/`iconColor`（恒数组，无 color 传 `['currentcolor']`）/`type`（查表映射 `variant→type`：two-tone→lined-twotone、circle→round-bg、square→square-bg；`lined` 省略），挂在 render 站点 `<IDENT.Icon/>` 上。
 - **绑不到静态数组源**（`IDENT` 非循环变量、也非任何已扫文件中的 `const ARR = [...]`；或数组含非字符串字面量字段，集合不封闭；或跨文件同名多名歧义）→ **untraced**：脚本保留残留 `<IconPlus name={IDENT.field}/>`（编译错误即信号），报 `untracedSites` 段交 LLM 追源转静态 import（闭集——名仍走公式直算，禁止语义手选）；若追源确认源码无 name 字符串（极端后端运行时字段情形）→ 报 untraced 交用户，AI 不落名。
 - **`.js`→`.jsx`**：render 文件改写为 `<IDENT.Icon/>` 即引入 JSX，`--apply` 自动把该 `.js` 转 `.jsx`（`.ts`→`.tsx`），并修引用方显式 `.js`/`.ts` 扩展名 import。
 - **SelectCard 例外**：若该数组是 `SelectCard` 的 `data`（形状 `{ value, text, disable?, tipsText? }`，**无 `icon` 字段**），不要保留独立 `icon` key——把 icon+ 元素并入 `text`，包 `<div style={{ display: "inline-flex", alignItems: "center", gap: "6px", lineHeight: 0 }}>{icon} {text}</div>` 作为新 `text`、删 `icon` 字段；`iconSize` 默认 `"0.875rem"`、`iconColor={['currentcolor']}`。见 [SelectCard.md](SelectCard.md) §选项图标。
@@ -318,7 +318,7 @@ import Icon from '@/shared/Icon';
 | `title`（hover 提示） | 源有则搬，源无不强加 |
 | `aria-*`/`role`/`tabIndex`（a11y） | **必须**原样搬 |
 | `style`/`className`/`id`/`data-*` | **必须**原样搬 |
-| `name`/`size`/`type`（原 IconPlus 专属） | name→icon+ 名、size→iconSize、variant→type（`lined` 默认省略，其余 5 值原样透传；闭集站点由脚本处理；手改站点 LLM 处理） |
+| `name`/`size`/`type`（原 IconPlus 专属） | name→icon+ 名、size→iconSize、variant→type（**查表映射非原样透传**：two-tone→lined-twotone、circle→round-bg、square→square-bg；`lined` 默认省略；闭集站点由脚本处理；手改站点 LLM 处理） |
 
 ```tsx
 // ❌ 回归：漏 onClick，toggleDark 成死变量，暗色切换失效（静态 check 拦不住）
@@ -388,7 +388,7 @@ icon: group.icon
 
 | API | 类型 / 默认值 | 说明 |
 |-----|--------------|------|
-| icon+ 组件 `type` / `iconColor` / `iconSize` | `'lined'`(默认,省略) / `'filled'` / `'lined-twotone'` / `'filled-twotone'` / `'round-bg'` / `'square-bg'` / `string[]` / 数字 / rem / px 字符串 | 图标类型（线性/面性/线性双色/面性双色/圆底托/方底托，`lined` 默认不挂）/ 颜色数组 / 尺寸（原样透传；无 color 时 `iconColor={['currentcolor']}` 继承文字色） |
+| icon+ 组件 `type` / `iconColor` / `iconSize` | `'lined'`(默认,省略) / `'filled'` / `'lined-twotone'` / `'filled-twotone'` / `'round-bg'` / `'square-bg'` / `string[]` / 数字 / rem / px 字符串 | 图标类型（线性/面性/线性双色/面性双色/圆底托/方底托，`lined` 默认不挂）；**源 `<IconPlus variant>` 查表映射到 `type`（非原样透传）**：`lined`→省略、`filled`→`filled`、`two-tone`→`lined-twotone`、`circle`→`round-bg`、`square`→`square-bg` / 颜色数组 / 尺寸（原样透传；无 color 时 `iconColor={['currentcolor']}` 继承文字色） |
 | icon+ 组件 `onClick` | `(event) => void` | 可点击图标直接挂（弃用 IconButton 后的目标态）；配 `title`（原生 hover） |
 | icon+ 组件 `title` / `style` / `className` | 原生 HTML 属性 | `title` 承载 hover 提示 |
 | CSS-mask `<Icon src>` `size` / `onClick` / `title` | rem/px/数字 / `(e)=>void` / string | SVG 搬入件，currentColor 暗色跟随；props 同源 `<Icon>` 契约 |
