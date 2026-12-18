@@ -32,6 +32,7 @@ flowchart TD
 ```text
 scripts/charts/
 ├── cli.mjs                 # 图表规范编译 CLI 与核心客户端（统一 --type <ChartType|caseId|custom> / --batch / --list-cases）
+├── verify.mjs              # 图表验证脚本（--spec 离线规范与案例自检 / --dir 无头浏览器亮暗渲染与环宽校验）
 ├── core/                   # 规范引擎核心（亮暗 Token、通用强弱规范、Tooltip）
 ├── specs/                  # 6 大图型规范（BarChart / LineChart / PieChart / RadarChart / GaugeChart / ProcessChart）
 └── cases/                  # 按完整图型名平铺归档的格式化案例 JSON
@@ -135,7 +136,7 @@ node scripts/charts/cli.mjs --type custom --input ./scatter.json --theme both
 
 1. 将 2 空格格式化的原生 ECharts `option` JSON 放入 `scripts/charts/cases/<chartTypeFolder>/<kebab-id>.json`（目录名使用完整图型名：`barChart` / `lineChart` / `pieChart` / `radarChart` / `gaugeChart` / `processChart`）。
 2. 在 `scripts/charts/cases/catalog.mjs` 中登记元数据。
-3. 同步更新本文件 §3 检索表，并运行 `node scripts/verify-build.mjs --spec` 确认 0 警告通过。
+3. 同步更新本文件 §3 检索表，并运行 `node scripts/charts/verify.mjs --spec` 确认 0 警告通过。
 
 ---
 
@@ -147,7 +148,7 @@ node scripts/charts/cli.mjs --type custom --input ./scatter.json --theme both
 |---|---|---|
 | `BarChart` | `{ xAxis: { data: string[] }, yAxis: { name?: string }, series: [{ type?: "bar", name, data: number[], stack? }] }` | **横向柱**：`yAxis: { type: "category", data: [...] }, xAxis: { name?: "..." }`。<br>**柱线双轴**：`yAxis: [{ name: "左" }, { name: "右" }]` + 折线系列加 `type: "line", yAxisIndex: 1`（双轴刻度全留空自动对齐或左右档数相等）。<br>**极坐标环柱**：`polar: {}, angleAxis: { data: [...] }, series: [{ coordinateSystem: "polar", name, data }]`。<br>**瀑布/镜像/迷你**：支持叠加语义标记 `waterfall: true, steps: [...]` / `mirror: true` / `mini: true`。 |
 | `LineChart` | `{ xAxis: { data: string[] }, yAxis: { name?: string }, series: [{ type?: "line", name, data: number[], areaStyle?, stack? }] }` | **面积图**：系列加 `areaStyle: {}`。<br>**双轴**：`yAxis: [{ name: "左轴" }, { name: "右轴" }]` + `yAxisIndex: 0 / 1`。<br>**迷你趋势图（KPI 卡）**：加 `mini: true`（隐藏坐标轴/图例/提示框并去 0 基线）。 |
-| `PieChart` | `{ title?: { text?, subtext? }, legend?: {} \| { orient: "vertical" }, series: [{ type: "pie", name, data: [{ name, value }] }] }` | **环状图**：系列加 `radius: ["45%", "70%"]`（引擎自动按 `16 + borderWidth` 补偿居中描边，确保颜色显示宽度精确为 `16px`，`verify-build.mjs` 会在真实浏览器中强校验 `16px` 环宽；**严禁**在页面 JS 中用百分比覆盖编译产物中的 `radius` / `center`；传 `--size WxH` 校验中心标题字号，水平保持百分比、`echarts-box.jsx` 运行时自动同步垂直居中）。<br>**玫瑰图**：系列加 `roseType: "radius"`。<br>**多重圆环**：传 `>= 2` 个 `type: "pie"` 系列。<br>**3D 投影**：可选 `effect: "projection"`。 |
+| `PieChart` | `{ title?: { text?, subtext? }, legend?: {} \| { orient: "vertical" }, series: [{ type: "pie", name, data: [{ name, value }] }] }` | **环状图**：系列加 `radius: ["45%", "70%"]`（引擎自动按 `16 + borderWidth` 补偿居中描边，确保颜色显示宽度精确为 `16px`，`scripts/charts/verify.mjs` 会在真实浏览器中强校验 `16px` 环宽；**严禁**在页面 JS 中用百分比覆盖编译产物中的 `radius` / `center`；传 `--size WxH` 校验中心标题字号，水平保持百分比、`echarts-box.jsx` 运行时自动同步垂直居中）。<br>**玫瑰图**：系列加 `roseType: "radius"`。<br>**多重圆环**：传 `>= 2` 个 `type: "pie"` 系列。<br>**3D 投影**：可选 `effect: "projection"`。 |
 | `RadarChart` | `{ radar: { indicator: [{ name, max }] }, series: [{ type: "radar", name, data: [{ name, value: number[] }] }] }` | 每个 `value` 数组长度必须与 `radar.indicator.length` 一致，且数值 `<= max`。 |
 | `GaugeChart` | `{ series: [{ type: "gauge", name, min: 0, max: 100, detail?: { formatter }, data: [{ value, name }] }] }` | 务必显式写 `min` 和 `max`；传 `--size WxH` 让中心字号随直径分级缩放。 |
 | `ProcessChart` | `{ xAxis?: { max?: 100 }, series: [{ type: "bar", data: [{ name, value }] }], unit?: "%", state?: {...}, markLine?: { value } }` | 非负值 `<= max`。**高度底线（CRITICAL）**：`height >= 7rem + data.length * 3.1rem`（4 项 `>= 20rem`，10 项 `>= 38rem`），避免名称标签与进度条重叠。 |

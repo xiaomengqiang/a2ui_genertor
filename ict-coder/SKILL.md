@@ -112,7 +112,7 @@ Use `<Chart>` (`import Chart from "./public/shared/echarts-box.jsx"`) — render
 1. **Check archived cases first** (`scripts/charts/cases/barChart/` & `lineChart/`): if a case matches your scenario, set `"type": "case"` + `"caseId": "<id>"` and only override business data in native ECharts `option` format.
 2. **Always use native ECharts `option` format** (`xAxis: { data: [...] }`, `yAxis: { name: "..." }`, `radar: { indicator: [...] }`, `series: [{ data: [...] }]`) — never invent non-native keys like `xAxisData` or `yAxisName`.
 3. **Compile offline via Node CLI**: run `node scripts/charts/cli.mjs --batch ./charts-input.json --out ./src/charts/options.js` (0 warnings required) to emit `light` / `dark` `option`s to disk, then combine dynamic state/events in page JS and pass only the final `option` to `<Chart option={...} />`.
-4. **Verify**: `verify-build.mjs --dir` verifies the bundle and renders every chart in headless Chrome/Edge in both light and dark modes (`verify-build.mjs --spec` runs offline spec/case self-checks).
+4. **Verify**: `verify-build.mjs --dir` verifies the bundle and delegates chart rendering checks (light + dark headless Chrome/Edge) to `scripts/charts/verify.mjs` (`node scripts/charts/verify.mjs --spec` runs offline spec/case self-checks).
 5. **Container sizing & stability (CRITICAL)**: every `<Chart>` must have an explicit computable height; never place a fixed-height `<Chart>` directly inside a `flex-direction: column` container (`flex-shrink: 1` crushes it); generic card bodies use `flex: 1 1 auto`; elastic stretch wrappers must cut feedback with `flex: 1 1 0; min-height: 0; overflow: hidden`. Full rules in [references/component/Chart.md](references/component/Chart.md) § 6.
 
 ### Internationalization
