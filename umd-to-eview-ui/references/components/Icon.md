@@ -1,116 +1,143 @@
-# Icon 图标（@/shared/SvgIcon 方法说明）
+# Icon 图标（双模块方法说明）
 
 > 分类：通用｜本文档是图标转换方法的**集中说明**，各组件 doc 仅点式引用本文，不重复铺陈。
 
-## 背景：为什么不用 eview-ui 图标组件
+## 两个模块（按图标来源选）
 
-skill 把 antd 项目转 eview-ui。源 antd 图标用 `shared/Icon`（`<Icon name="..."/>`，icon-plus 在线 + Lucide）。eview-ui 自有的图标**组件**（`Icon` / `SvgIcon` / `IconButton`）一律不用：
-- `eview-ui/SvgIcon`、`eview-ui/svg-icons/*`、`eview-ui/IconButton`：**已废弃**（eview-ui 自有文档标注）。
-- `eview-ui/Icon`：名体系与源 icon-plus 不同，无 catalog 匹配依据，不用。
+ict-coder 新图标产物里图标分两类，**两类本质不同、各用专门模块**：
 
-eview-ui **其他组件**涉及图标的配置 prop 按类型分两种消费形态：**图标字符串**（string——图片路径或 base64 data URL）与 **图标组件**（ReactNode）。本 skill 用 scaffold 自带的 `@/shared/SvgIcon` 模块桥接。
+| 图标来源 | 源形式 | 特征 | 模块 | 联网 |
+|---|---|---|---|---|
+| **lucide** | `<Icon src="./public/uploads/icons/x.svg">` | 本地扁平 SVG，`stroke="currentColor"`，**无 variant 维度** | `@/shared/Icon`（`<Icon>` CSS-mask） | 否（本地文件） |
+| **IconPlus** | `<IconPlus name="ic_x" variant="filled" color size/>` | 模板 SVG（`rule-config` 编码 variant 分支 + `__COLOR__` 占位符），**有 variant 维度** | `@/shared/SvgIcon`（`<SvgIcon>` transform 烘焙 / `useIcon` 主题响应式） | 是（getIconInfo 接口，内网） |
 
-> **模块来源**：`@/shared/SvgIcon` 的实现代码已随 scaffold 提供（`src/shared/SvgIcon/`，含 `SvgIcon.jsx` + `core/` fetch/color/transform 引擎）——**不是内网单独提供**，转换时无需另行索取。但模块运行时通过 icon-plus **图标 API 接口**取 SVG，该接口**只能在内网访问**（外网环境图标不渲染，不判 FAIL——属预期行为）。
-
-> **命名冲突警告**：eview-ui 自有的 `SvgIcon`（`eview-ui/SvgIcon`、`eview-ui/svg-icons/*`）是废弃内置件，与 `@/shared/SvgIcon` 的 `SvgIcon` **同名不同源**。务必区分：
-> - `import { SvgIcon } from '@/shared/SvgIcon'` —— ✅ scaffold 自带，**核心，允许**。
-> - `import SvgIcon from 'eview-ui/SvgIcon'` / `from 'eview-ui/svg-icons/...'` —— ❌ 废弃内置，**禁用**。
-
-## 核心方案：name/size/color → 图标组件 / 图标字符串
-
-源 antd 图标 = **name + size + color** 三参。`@/shared/SvgIcon` 接收这三参，按 eview-ui 组件 prop 类型转换为两种产物：
-
+import：
 ```jsx
-import { SvgIcon, getIconBase64, getIconSvg, useIcon } from '@/shared/SvgIcon';
+import { Icon } from '@/shared/Icon';                 // lucide
+import { SvgIcon, useIcon } from '@/shared/SvgIcon';  // IconPlus
 ```
 
-| 产物 | 形态 | 用于 | 生成方式 |
-|---|---|---|---|
-| **图标组件** | ReactNode | 二类组件 ReactNode 型 icon prop（Menu.SubMenu.icon / Menu.MenuItem.icon / PopUpMenu.icon）；独立 `<Icon name>` 调用点 | `<SvgIcon src={name} size={n} color={...}/>`（renderMode 默认 `'svg'` 内联） |
-| **图标字符串** | string（base64 data URL；亦可为图片路径） | 一类组件 string 型 icon prop（leftIcon/rightIcon/icon/iconUrl/iconLeaf/options[].icon 等，渲染 `<img src>` 或 `background-image: url()`） | `useIcon(name,{size,color?})` 主题响应式预载（底层 `getIconBase64(src,{color,size})` 异步原语） |
-| 原始 SVG 文本 | string | 需要直接操作 SVG markup 的场景 | `getIconSvg(src,{color,size})` |
+- **`@/shared/Icon`（lucide）**：`<Icon src={路径} size/>` —— CSS-mask（`backgroundColor: currentColor` + `maskImage: url(src)`），currentColor 继承父元素、暗色自动跟随。本地 SVG 文件，不联网。仅收路径/URL/`.svg`/`.png`，**不收图标名**。
+- **`@/shared/SvgIcon`（IconPlus）**：`<SvgIcon src={图标名} type={variant} color? size? .../>` —— `transform.js` 经 `ICON_TYPE_TO_STYLE` 选 variant 分支 + `__COLOR__` 占位符代入烘焙色，输出内联 SVG（`renderMode='svg'`，默认）或 base64 img（`renderMode='base64'`）。`useIcon(name, { type, color, size })` 读 `useApp().isDark` 主题响应式重烘焙 base64（string 位用）。
 
-### 三件套 API
+> **为什么 IconPlus 不能用 `<Icon>` CSS-mask**：getIconInfo 返回的 `icons[0].url` 指向**模板 SVG**（带 `rule-id` + LZW 压缩的 `rule-config`，编码 lined/filled/twotone/bg 全 variant 分支，颜色用 `__COLOR__` 占位符而非 `currentColor`）。直接 mask 该 URL → variant 错（渲染模板默认态）、色不对。必须经 `transform.js` 选 variant 分支 + 烘焙色，故 IconPlus 走 `@/shared/SvgIcon`。
 
-**`<SvgIcon>`**（图标组件，ReactNode）
+## 处理逻辑：先分两大类，第二类再两步判定
+
+### 第一类：单独图标调用点（简单）
+
+源 `<Icon>` / `<IconPlus>` **独立出现在 JSX 里**（不是某个 eview-ui 组件的 icon prop）。这类直接是 ReactNode 内联渲染，无 eview-ui 槽位约束，直接按图标来源选模块：
+
+| 图标来源 | 源形式 | 转换后 |
+|---|---|---|
+| **lucide** | `<Icon src="./public/uploads/icons/x.svg" size onClick .../>` | `<Icon src="/uploads/icons/x.svg" size="1rem" .../>`（`@/shared/Icon`；路径改写 `./public/uploads/`→`/uploads/`；interactiveProps 透传） |
+| **IconPlus** | `<IconPlus name="ic_x" variant="filled" color size onClick .../>` | `<SvgIcon src="ic_x" type="filled" color? size? .../>`（`@/shared/SvgIcon`；`name`→`src`、`variant`→`type` 透传、`color`/`size`/interactiveProps 透传） |
+
+### 第二类：eview-ui 组件的图标属性（复杂，两步判定）
+
+图标作为 **prop** 传给 eview-ui 组件（`<Button leftIcon=.../>`、`<Menu.MenuItem icon=.../>` 等）。eview-ui 各组件的 icon prop 收的值类型不统一，**必须先判该 prop 收路径还是节点，再按图标来源选方案**：
+
+**第 1 步——eview-ui 该 icon prop 收什么？**（查下方「组件分类表」）
+- **string 型**（只收图片路径/URL 字符串，组件内部渲染成 `<img src>` 或 `background-image: url()`）
+- **ReactNode 型**（收 React 元素/节点）
+
+**第 2 步——图标来源是 lucide 还是 IconPlus？** 两步交叉得 **2×2 矩阵**：
+
+|  | **lucide**（本地 SVG，currentColor） | **IconPlus**（模板，variant+色烘焙） |
+|---|---|---|
+| **string 型 prop**（收路径/URL） | 直接传路径字符串 `"/uploads/icons/x.svg"`（本地文件，不联网、不经 hook；`<img>`/background-image 隔离文档不随主题翻转——需翻转改放 ReactNode 位） | `useIcon("ic_x", { type: "filled", color?, size? })`（`@/shared/SvgIcon`；主题响应式 base64：不传 `color` 跟随主题文本色翻转，Button 彩色 status 传 `color` 如 primary→`'#fff'`） |
+| **ReactNode 型 prop**（收节点） | `<Icon src="/uploads/icons/x.svg" size="1rem"/>`（`@/shared/Icon`；CSS-mask，currentColor 继承随主题翻转） | `<SvgIcon src="ic_x" type="filled" color? size?/>`（`@/shared/SvgIcon`；transform 烘焙 variant+color） |
+
+> **string 型 prop 主题取舍**：lucide 路径形态无法翻转（隔离文档，currentColor 解析黑色）；IconPlus `useIcon`（不传 color）靠重烘焙可翻转；**需随主题翻转的图标改放 ReactNode 型位**（用 `<Icon>`/`<SvgIcon>`）。
+
+## `<Icon>` API（lucide，ReactNode 位 / 独立调用点）
+
+```jsx
+import { Icon } from '@/shared/Icon';
+<Icon src="/uploads/icons/search.svg" size="1rem" onClick={handleSearch} title="搜索" />
+```
 
 | 属性 | 描述 | 类型 | 默认值 |
 |---|---|---|---|
-| `src` | 图标名/关键词（对应源 `<Icon name>`），亦可为 URL/本地路径/内联 SVG 字符串（必填） | string | — |
-| `renderMode` | 渲染形态：`'svg'` 内联（继承上下文色）/ `'base64'` 输出 `<img>` | `'svg'` \| `'base64'` | `'svg'` |
-| `type` | 图标变体 | `'lined'` \| `'filled'` \| `'lined-twotone'` \| `'filled-twotone'` \| `'round-bg'` \| `'square-bg'` | `lined`（undefined 同 lined） |
-| `size` | 图标尺寸（数字 px 或字符串，吸附 icon+ 标准尺寸） | number \| string | 16 |
-| `color` | 图标颜色（hex；经 transform 烘焙进 SVG） | string | 主题默认色 |
-| `weight` | 描边粗细 | number | — |
-| `filledStrokeColor` | filled 类型的描边色 | string | — |
-| `rotate` | 旋转角度（deg） | number | — |
-| `spin` | 是否旋转动画（loading 态） | boolean | false |
-| `hoverColor` | 悬浮色（仅单色类型 lined/filled 生效） | string | — |
+| `src` | 本地 lucide SVG 路径（`/uploads/icons/x.svg`）/ URL / `.png`·`.jpg` 路径（必填；**不收图标名**） | string | — |
+| `size` | 图标尺寸（字符串 rem 优先；数字按设计画布 px 兜底转 rem） | string \| number | `1rem` |
 | `className` / `style` | 外层 `<span>` 样式 | string / object | — |
 | `onClick` | 点击回调（设了后 cursor 变 pointer） | function | — |
-| `...rest` | **透传 props**（title/aria-*/role/tabIndex/id/data-* 等原样到 `<span>`，承接源 `<Icon>` 的 interactiveProps 搬迁） | — | — |
+| `title` | 提示文本 | string | — |
+| `id` | 外层 `<span>` id | string | — |
+| `...rest` | **透传 props**（aria-*/role/tabIndex/data-* 等原样到 `<span>`，承接源 `<Icon>` 的 interactiveProps 搬迁） | — | — |
 
-> `renderMode='svg'`（默认）内联渲染 SVG，色经 transform 烘焙；`renderMode='base64'` 输出 `<img src="data:image/svg+xml;base64,...">`。
+**渲染机制**：`.svg` → CSS-mask（`backgroundColor: currentColor` + `maskImage`，颜色从父元素 currentColor 继承，暗色自动跟随）；`.png`/`.jpg` → `<img>`。路径改写：源 `./public/uploads/icons/x.svg` → `src="/uploads/icons/x.svg"`（`./public/uploads/`→`/uploads/`，由 extract-umd `uploadsAssets.pathRewrite` 记录、步骤 3 子 agent 改写）。
 
-**`getIconBase64(src, options)` → `Promise<string>`**（图标字符串，base64 data URL）
+## `<SvgIcon>` API（IconPlus，ReactNode 位 / 独立调用点）
 
-| 参数 | 描述 | 类型 |
-|---|---|---|
-| `src` | icon+ 图标名/关键词（亦可为 URL/路径） | string |
-| `options.color` | 颜色 hex | string |
-| `options.size` | 尺寸（同 SvgIcon.size） | number \| string |
-| `options.type` | 变体（默认 `lined`） | string |
-| **返回** | `Promise<base64 data URL 字符串>`（失败返回 `''`） | `Promise<string>` |
+```jsx
+import { SvgIcon } from '@/shared/SvgIcon';
+<SvgIcon src="ic_public_files" type="filled" size="1rem" color="#0067D1" onClick={open} title="文件" />
+```
 
-可直接赋给 `img.src` 或作为 string 型 icon prop 值；UTF-8 安全，兼容 `background-image: url()` 与中文 SVG。
+| 属性 | 描述 | 类型 | 默认值 |
+|---|---|---|---|
+| `src` | IconPlus 图标名（`ic_...`，经 getIconInfo 解析为模板 URL）/ URL / 路径 / 内联 SVG 字符串（必填） | string | — |
+| `type` | 图标 variant（源 `<IconPlus variant>` 透传）：`'lined'`/`'filled'`/`'two-tone'`/`'circle'`/`'square'`（+ `'lined-twotone'`/`'filled-twotone'`/`'round-bg'`/`'square-bg'` 同义） | string | `'lined'` |
+| `size` | 图标尺寸 | string \| number | — |
+| `color` | 烘焙色（不传 → `renderMode='svg'` 时按 transform 默认 / string 位 `useIcon` 跟随主题） | string | — |
+| `renderMode` | `'svg'` 内联（默认，currentColor 继承生效于内联 DOM）/ `'base64'` 输出 img | string | `'svg'` |
+| `weight` / `filledStrokeColor` / `rotate` / `spin` / `hoverColor` | 描边宽 / 面性描边色 / 旋转 / 旋转动画 / 悬停色（仅 lined/filled 单色型） | — | — |
+| `className` / `style` / `onClick` / `title` / `id` / `...rest` | 同 `<Icon>` | — | — |
 
-**`getIconSvg(src, options)` → `Promise<string>`**：返回原始 SVG 文本（options 同上）。模块另导出 `fetchSvg`/`setIconApiConfig`/`clearIconCache`/`isIconName` 等 core 工具（`setIconApiConfig` 可改图标 API 接口地址）。
+**渲染机制**：`fetchSvg(src)` → name 经 `getIconInfo` 解析为模板 URL → fetch 模板 SVG → `transformSvgSync(svg, {type, color, size, weight})` 经 `ICON_TYPE_TO_STYLE`（type→后端 style 名：lined→border、filled→filled、two-tone→two_colors1、circle→round_bottom2、square→square_bottom2）选 variant 分支 + `__COLOR__` 占位符代入烘焙色 → 内联 `dangerouslySetInnerHTML`（`renderMode='svg'`）或 base64 img（`renderMode='base64'`）。`nameUrlCache`/`svgCache` 缓存。
 
-### string 型 icon prop 的主题响应式预载（`useIcon`）
+## `useIcon(name, options)` API（string 型图标位专用，主题响应式）
 
-string 型 icon prop 收图片路径 / base64 data URL，由 eview-ui 渲染成 `<img src>` 或 `background-image: url()`。`<img>`/`background-image` 是隔离文档，**SVG 里的 `currentColor` 无法继承宿主页面的 `color`**（解析成黑色），所以 base64 路径不能依赖 `currentColor`——颜色必须烘焙进 data URL，且需要随主题切换重新烘焙。
-
-统一用 `useIcon` hook 预载，**不要手写 `getIconBase64` + useEffect**：
+string 型图标位只收图片路径/URL 字符串（eview-ui 渲染成 `<img src>` 或 `background-image: url()`）。lucide 直接传路径；IconPlus 用 `useIcon` 把图标名+variant+color 预烘焙成 base64 data URL 字符串：
 
 ```jsx
 import { useIcon } from '@/shared/SvgIcon';
 
-// Button 彩色 status：传 color，固定烘焙（primary 传 '#fff'，light/dark 两套主题都对）
-function SearchButton() {
-  const leftIcon = useIcon('search', { size: 16, color: '#fff' });
-  return <Button status="primary" text="搜索" leftIcon={leftIcon} />;
+// IconPlus string 位（Button.leftIcon 收图片路径字符串）
+function FilesButton() {
+  const leftIcon = useIcon('ic_public_files', { type: 'filled', size: 16 });
+  return <Button text="文件" leftIcon={leftIcon} />;
 }
 
-// 其他图标组件 / default Button：不传 color，默认跟随主题文本色翻转
-function MyCard() {
-  const icon = useIcon('star', { size: 14 });
-  return <Card icon={icon} />;
+// Button 彩色 status（primary）——传 color，light/dark 两套主题都对
+function PrimaryButton() {
+  const leftIcon = useIcon('ic_public_files', { color: '#fff', size: 16 });
+  return <Button text="文件" status="primary" leftIcon={leftIcon} />;
 }
+
+// lucide string 位——直接传路径，不需 hook
+<Card icon="/uploads/icons/star.svg" />
 ```
-
-**`useIcon(name, options)` → `string`**（base64 data URL，未就绪时 `''`）
 
 | 参数 | 描述 | 类型 | 默认 |
 |---|---|---|---|
-| `name` | icon+ 图标名/关键词（亦可为 URL/路径） | string | — |
-| `options.size` | 尺寸（同 SvgIcon.size） | number \| string | 16 |
-| `options.color` | 图标色 hex。**Button 彩色 status 必传**（primary → `'#fff'`）；不传则跟随主题 | string | 跟随主题 |
-| `options.type` | 变体（默认 `lined`） | string | `lined` |
-| **返回** | base64 data URL 字符串（首次未就绪返回 `''`） | string | — |
+| `name` | IconPlus 图标名（`ic_...`） | string | — |
+| `options.type` | variant（透传源 `variant`） | string | `'lined'` |
+| `options.color` | 烘焙色；不传 → 跟随主题文本色（light `#191919`/dark `#DFDFDF`） | string | — |
+| `options.size` | 尺寸（设计画布 px） | number | `16` |
+| **返回** | base64 data URL 字符串（未就绪 `''`；缓存命中同步返回） | string | — |
 
-**主题响应规则**：
-- **传 `color`**（Button 彩色 status：primary/danger/success/warning 等彩色底按钮）→ 按指定色烘焙，不随主题变（primary 底图标在 light/dark 都是白，固定即可）。
-- **不传 `color`**（Card/Crumbs/Tab/Accordion/PageMessage/Tree 等所有其他图标组件，以及 default Button）→ 默认跟随主题文本色（aui3-1：light `#191919` / dark `#DFDFDF`），主题切换瞬时换色。
-- 语义色图标（PageMessage success/error/warn/info）按需传对应 `color` hex（这类语义色通常两套主题同值，不翻转）。
-- 带激活/选中态的组件（Tab.iconActive、Popup.options[].iconActive、Checkbox/Radio 选中态）默认态不传 color 跟随主题，激活态传 `color: 主色 hex`。
+**机制**：`getIconBase64(name, {type, color, size})` → fetchSvg + transformSvgSync 烘焙 → base64。缓存按 `${name}|${color}|${size}|${type}`；命中时 `return cache.get(key) || url`，主题切换那一刻即拿到新色 base64，无空帧。原始 SVG XML 走 `svgCache`，重烘焙不重新请求网络。**不传 `color` 时**：读 `useApp().isDark`（`@/context.jsx`，步骤 3 已保留 AppProvider）派生主题文本色，主题切换瞬时换色。**Button 彩色 status（primary/risk）传 `color`**（primary→`'#fff'`，primary bg 不翻转，light/dark 两套都对）；其余/default 不传 color 跟随主题。
 
-**机制**：base64 按 `(name,color,size,type)` 缓存，命中时 `useIcon` 同步返回（`return cache.get(key) || url`），主题切换那一刻即拿到新色 base64、无空帧闪烁；原始 SVG XML 走 `svgCache`，重烘焙不重新请求网络。
+## variant 透传
 
-> `getIconBase64(src,{color,size})` 仍是底层异步原语（`Promise<string>`），仅当需要脱离 React 生命周期手动预载（批量 `Promise.all`、模块顶层常量等）时直接用；常规组件调用一律走 `useIcon`。
+源 `<IconPlus variant>` → `<SvgIcon type>` / `useIcon` 的 `type`，**直接透传**（`core/transform.js` 的 `ICON_TYPE_TO_STYLE` 已加源词汇别名，无需映射步骤）：
+
+| 源 `variant` | 后端 style | 说明 |
+|---|---|---|
+| `lined`（默认） | `border` | 线性，可省 `type` |
+| `filled` | `filled` | 面性 |
+| `two-tone` | `two_colors1` | 双色（别名 = `lined-twotone`） |
+| `circle` | `round_bottom2` | 圆底（别名 = `round-bg`） |
+| `square` | `square_bottom2` | 方底（别名 = `square-bg`） |
 
 ## 组件分类表（权威文档映射，已与 skill 实有 doc 核对）
 
-### 一类：string 型 icon prop（收图片路径 / base64 data URL）→ `useIcon`
+### 一类：string 型 icon prop（收图片路径 / URL 字符串）
+
+lucide → 直接传路径 `/uploads/icons/x.svg`；IconPlus → `useIcon(name, {type, color?, size})` 返回 base64 字符串。
 
 | 组件 | 图标属性 | 渲染 |
 |---|---|---|
@@ -135,18 +162,18 @@ function MyCard() {
 | TreeTable | `iconLeaf` / `iconExpanded` / `iconCollapsed` | 节点图标 URL |
 | Wizards | `customIcon` | URL |
 
-### 二类：ReactNode 型 icon prop → `<SvgIcon>`
+### 二类：ReactNode 型 icon prop → `<Icon>`（lucide）/ `<SvgIcon>`（IconPlus）
 
 | 组件 | 属性 | 说明 |
 |---|---|---|
 | Menu.SubMenu | `icon?: React.ReactElement` | 直接作为子节点渲染 |
-| Menu.MenuItem | `icon` | **注意**：类型声明为 string，但实现是 `{icon}` 直接作为子节点渲染；传字符串会显示为文本，**实际应传 React 元素**（`<SvgIcon>`） |
-| PopUpMenu | `icon`（ReactNode）+ `iconUrl`（string 路径，已废弃） | `renderIcon` 先判 `React.isValidElement(icon)`，否则用 `iconUrl` 渲染 `<img>`——优先传 `<SvgIcon>` |
-| Timeline（`@/shared/Timeline` 手写） | `dot` / `icon`（ReactNode） | antd 兼容——`dot`/`icon` 直接作为节点图标渲染，传 `<SvgIcon>`（非 url 字符串） |
+| Menu.MenuItem | `icon` | **注意**：类型声明为 string，但实现是 `{icon}` 直接作为子节点渲染；传字符串会显示为文本，**实际应传 React 元素**（`<Icon>`/`<SvgIcon>`） |
+| PopUpMenu | `icon`（ReactNode）+ `iconUrl`（string 路径，已废弃） | `renderIcon` 先判 `React.isValidElement(icon)`，否则用 `iconUrl` 渲染 `<img>`——优先传 `<Icon>`/`<SvgIcon>` |
+| Timeline（`@/shared/Timeline` 手写） | `dot` / `icon`（ReactNode） | antd 兼容——`dot`/`icon` 直接作为节点图标渲染，传 `<Icon>`/`<SvgIcon>`（非 url 字符串） |
 
 ### 特例：SelectPro
 
-SelectPro options 无 `icon` 字段，用 `options[].node`（ReactNode）自定义整项展示。antd Select 选项带图标时，把图标+文本作为 node 整体渲染（图标位是 ReactNode → 用 `<SvgIcon>`）：
+SelectPro options 无 `icon` 字段，用 `options[].node`（ReactNode）自定义整项展示。antd Select 选项带图标时，把图标+文本作为 node 整体渲染（图标位是 ReactNode → lucide 用 `<Icon>`、IconPlus 用 `<SvgIcon>`）：
 
 ```jsx
 const options = [
@@ -154,7 +181,7 @@ const options = [
     text: 'Create', value: 1,
     node: (
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-        <SvgIcon src="create" size={14} /> <span>Create</span>
+        <Icon src="/uploads/icons/create.svg" size="0.875rem" /> <span>Create</span>
       </div>
     ),
   },
@@ -169,46 +196,42 @@ const options = [
 - `Dialog`（旧，`customIcons[].iconUrl`，已弃用无 doc）→ DialogPro 无 icon prop（用 `customHeader` ReactNode），跳过。
 - `Dropdown`：权威标"DropDown废弃"，但 skill Dropdown.md 是 antd 高度同构、非废弃、无 icon prop → 不动。
 
-## before / after 示例
+## 用法示例
 
-### 独立 `<Icon name>` 调用点 → `<SvgIcon>`
+### 第一类·lucide 独立调用点 → `<Icon src=path>`
 
 ```jsx
-// before（源 antd / shared/Icon）
-<Icon name="search" size={16} color="#0072e8" onClick={handleSearch} title="搜索" />
-
-// after（@/shared/SvgIcon）—— interactiveProps 原样透传
-<SvgIcon src="search" size={16} color="#0072e8" onClick={handleSearch} title="搜索" />
+<Icon src="/uploads/icons/search.svg" size="1rem" onClick={handleSearch} title="搜索" />
 ```
 
-### string 型 icon prop（Button.leftIcon）→ useIcon 预载
+### 第一类·IconPlus 独立调用点 → `<SvgIcon src=name type=variant>`
 
 ```jsx
-// before：leftIcon 收 string，源用图片路径
-<Button text="搜索" leftIcon="/assets/search.png" />
+<SvgIcon src="ic_public_files" type="filled" size="1rem" color="#0067D1" onClick={openFiles} title="文件" />
+```
 
-// after：用 useIcon 把 icon+ 名转 base64 data URL（主题响应式）
-//   - 彩色 status 传 color（primary → '#fff'，两套主题都对）
-//   - default / 无 status 不传 color，跟随主题翻转
-function SearchButton() {
-  const leftIcon = useIcon('search', { size: 16, color: '#fff' });
-  return <Button status="primary" text="搜索" leftIcon={leftIcon} />;
+### 第二类·string 型（Button.leftIcon）——lucide 路径 / IconPlus `useIcon`
+
+```jsx
+// lucide
+<Button text="上传" leftIcon="/uploads/icons/upload.svg" />
+// IconPlus（跟随主题）
+function FilesButton() {
+  const leftIcon = useIcon('ic_public_files', { type: 'filled', size: 16 });
+  return <Button text="文件" leftIcon={leftIcon} />;
+}
+// IconPlus + Button primary（传 color）
+function PrimaryFilesButton() {
+  const leftIcon = useIcon('ic_public_files', { color: '#fff', size: 16 });
+  return <Button text="文件" status="primary" leftIcon={leftIcon} />;
 }
 ```
 
-### ReactNode 型 icon prop（Menu.SubMenu.icon）→ `<SvgIcon>`
+### 第二类·ReactNode 型（Menu.SubMenu.icon）——lucide `<Icon>` / IconPlus `<SvgIcon>`
 
 ```jsx
-// before：antd Menu.SubMenu.icon 收 ReactNode（antd Icon）
 <Menu>
-  <Menu.SubMenu icon={<AntdSearchOutlined />} title="查询">
-    ...
-  </Menu.SubMenu>
-</Menu>
-
-// after：用 <SvgIcon>（@/shared/SvgIcon）
-<Menu>
-  <Menu.SubMenu icon={<SvgIcon src="search" size={14} />} title="查询">
+  <Menu.SubMenu icon={<Icon src="/uploads/icons/search.svg" size="0.875rem" />} title="查询">
     ...
   </Menu.SubMenu>
 </Menu>
@@ -216,37 +239,16 @@ function SearchButton() {
 
 ## 硬约束
 
-1. **统一 import**：`import { SvgIcon, getIconBase64, getIconSvg, useIcon } from '@/shared/SvgIcon'`（scaffold 自带 `src/shared/SvgIcon/`）。
-2. **string 型 icon prop 只收字符串**（图片路径 / base64 data URL）——用 `useIcon` 取 base64 传入；**不要塞 ReactNode**（`<SvgIcon>`）否则不渲染。
-3. **ReactNode 型 icon prop 只收 React 元素**——用 `<SvgIcon>`；**不要塞字符串**否则不渲染。
-4. **interactiveProps 必须原样透传**：源 `<Icon>` 的 onClick/title/aria-*/role/tabIndex/style/className/id/data-* 逐个搬到 `<SvgIcon>`（`iconCallSites[].interactiveProps` 是搬迁依据；具体标签文本读源文件取）。
-5. **string 型图标用 `useIcon` 主题响应式预载**：常规组件调用一律 `useIcon(name,{size,color?})`，不要手写 `getIconBase64`+useEffect。**Button 彩色 status 传 `color`**（primary→`'#fff'`，固定不翻转）；**其他图标组件 / default Button 不传 `color`**，默认跟随主题文本色翻转。`<img>`/`background-image` 是隔离文档、`currentColor` 无法继承宿主 `color`——**不可不烘焙颜色依赖 currentColor**。批量脱离 React 生命周期（模块顶层常量等）才直接用 `getIconBase64`（`Promise`，自组 `Promise.all`）。
-6. **禁用**：`eview-ui/Icon`（名体系不同）、`eview-ui/SvgIcon`、`eview-ui/svg-icons/*`（废弃）、`eview-ui/IconButton`（废弃）、源 `@/shared/Icon` 旧 shim（已删除，不再使用）。check-imports.cjs 校验（SHIM_PATH_RESIDUE + EVUI_ICON_FORBIDDEN）。
-7. **图标 API 接口只能在内网访问**：`@/shared/SvgIcon` 运行时经 icon-plus 接口取 SVG，外网环境图标不渲染——属预期行为，不判 FAIL；校验只看 SvgIcon/useIcon/getIconBase64 是否正确转换（import 路径 + 用法），不校验图标是否实际渲染。
+1. **双模块**：lucide 用 `@/shared/Icon`（`<Icon>` CSS-mask / 路径字符串）；IconPlus 用 `@/shared/SvgIcon`（`<SvgIcon>` / `useIcon`）。不强行统一——两类本质不同（lucide 扁平 currentColor 无 variant；IconPlus 模板需烘焙 variant+color）。
+2. **第二类两步判定**：eview-ui 组件 icon prop 先判 string/ReactNode（查组件分类表），再按 lucide/IconPlus 选方案（2×2 矩阵）。不要张冠李戴（string 位塞 ReactNode、ReactNode 位塞字符串均不渲染）。
+3. **string 型 icon prop 只收字符串**：lucide 直接传路径、IconPlus 用 `useIcon(name,{type,color?,size?})` 返回 base64 字符串；**不要塞 ReactNode**。
+4. **ReactNode 型 icon prop 只收 React 元素**：lucide 用 `<Icon src=path>`、IconPlus 用 `<SvgIcon src=name type=variant>`；**不要塞字符串**。
+5. **variant 透传**：源 `<IconPlus variant>` → `<SvgIcon type>` / `useIcon type`（`ICON_TYPE_TO_STYLE` 别名 two-tone/circle/square 直接收）；默认 `lined` 可省。
+6. **interactiveProps 必须原样透传**：源 `<Icon>`/`<IconPlus>` 的 onClick/title/aria-*/role/tabIndex/style/className/id/data-* 逐个搬到 `<Icon>`/`<SvgIcon>`（`iconCallSites[].interactiveProps` / `iconPlusCallSites[].interactiveProps` 是搬迁依据；具体标签文本读源文件取）。
+7. **string 位主题取舍**：lucide 路径不随主题翻转（`<img>`/background-image 隔离文档、currentColor 解析黑色）；IconPlus `useIcon` 不传 color 跟随主题文本色翻转（Button 彩色 status 传 color）；**需随主题翻转的图标放 ReactNode 型位**（`<Icon>`/`<SvgIcon>`）。
+8. **禁用**：`eview-ui/Icon`（名体系不同）、`eview-ui/SvgIcon`、`eview-ui/svg-icons/*`（废弃）、`eview-ui/IconButton`（废弃）、源 `public/shared/icon.jsx`/`icon-plus.jsx` import（不搬入，改 `@/shared/Icon`/`@/shared/SvgIcon`）、`@hui/icon-plus`（不引入）、`<IconPlus>` 组件（不要）、`useIconUrl`（已删）。check-imports.cjs 校验（SHIM_PATH_RESIDUE + EVUI_ICON_FORBIDDEN）。
+9. **IconPlus getIconInfo 接口只能在内网访问**：`<SvgIcon src=name>` / `useIcon(name)` 运行时经 getIconInfo 接口取模板 URL，外网环境 IconPlus 图标不渲染——属预期行为，不判 FAIL；lucide 是本地 SVG 文件，内外网都能渲染。校验只看模块是否正确转换（import 路径 + 用法），不校验图标是否实际渲染。
 
----
-
-## 附录：eview-ui 内置 Icon API 速查（仅供背景理解）
-
-> 以下为 eview-ui 自有 `Icon` 组件的 API（**本 skill 不使用**，弃用 eview-ui 图标组件后仅作背景参考，帮助理解 string 路径型 prop 的来源与图标名体系）。业务代码**不要**从 `eview-ui/Icon` 导入图标组件。
-
-eview-ui `Icon` 可通过 `name` 取组件库图标，支持 `color`/`hoverColor`/`size`/`disabled` 等；亦支持 `iconUrl` 传自定义图片路径（作为背景图渲染）。颜色状态优先级：disabled > focus > active > hover > default。`confirm`/`default_info`/`error`/`info`/`success`/`warn`/`confirmmd`/`infomd`/`errormd`/`warnmd`/`risk`/`high_risk` 为自带颜色图标（simpleColorIcons），不受 color/hoverColor/disabledColor/activeColor/focusColor 影响。
-
-### 各版本默认颜色
-
-| 规范版本 | 默认色 | 悬浮色 | 禁用色 |
-|---|---|---|---|
-| aui2 | #707070 | #1B8ADB | #cccccc |
-| aui2 (evening) | #eeeeee | #8bc3ff | rgba(238,238,238,0.3) |
-| aui3 | #191919 | #0072e8 | rgba(25,25,25,0.3) |
-| aui3 (evening) | #eeeeee | #8bc3ff | rgba(238,238,238,0.3) |
-| aui3-1 | #191919 | #2E86DE | var(--color-icon-disabled) |
-| aui3-1 (evening) | #DFDFDF | #5CA2E9 | var(--color-icon-disabled) |
-
-### 图标名称映射（同名变体）
-
-`top_angle`→`arrow_up`；`bottom_angle`→`arrow_down`；`right_arrow`→`Right`；`error_close`/`close_active`/`close_hover`/`default_close`/`success_close`→`close`；`default_info`/`infomd`→`info`；`confirmmd`→`confirm`；`errormd`→`error`；`warnmd`→`warn`；`blue_check`/`check_primary`→`check`。
-
-### 图标库（icon+ 名/关键词参考，供 `<SvgIcon src>` / `useIcon(name)` 取用）
-
-arrow_down, arrow_up, Left, Right, left_move, right_move, move_all_up, back, asc_sort_icon, desc_sort_icon, no_sort_default_icon, table_no_sort_default_icon, table_row_filter, calender, check, close, close_circle, plus, plus_circle, reduce, edit, feedback, del, operation, search, expand, minus, minus_circle, refresh, help, zoomIn, zoomOut, confirm, info, success, warn, error, risk, high_risk, detail, double_arrow, dropArrow, drop_arrow, file, folder, hover_sort_header_icon, loading, star, start, step_icon, step_icon_disabled, stop, tucked, move, reset, select, exportImg, split, clock。
+> **命名冲突警告**：eview-ui 自有的 `Icon` / `SvgIcon` / `IconButton` 是废弃/不同源内置件，与 `@/shared/Icon` 的 `Icon`、`@/shared/SvgIcon` 的 `SvgIcon` **同名不同源**。务必区分：
+> - `import { Icon } from '@/shared/Icon'` / `import { SvgIcon, useIcon } from '@/shared/SvgIcon'` —— ✅ scaffold 自带，**核心，允许**。
+> - `import Icon from 'eview-ui/Icon'` / `from 'eview-ui/SvgIcon'` / `from 'eview-ui/svg-icons/...'` / `from 'eview-ui/IconButton'` —— ❌ 废弃/不同源，**禁用**。

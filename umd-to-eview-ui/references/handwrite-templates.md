@@ -3,7 +3,7 @@
 > 以下 antd 组件在 eview-ui 中无直接对应（78 个组件文档确认），按模板手写。
 > 模板中的 CSS 变量沿用源项目的原始 token 体系（保留策略），不写死色值（token 变量随 `.dark` 轨自动翻转暗色）。
 > 类名用业务前缀 `app-`，不用 `ev_`/`evu_`（组件库前缀）。
-> 图标一律用 `@/shared/SvgIcon`（`<SvgIcon src={name} size={n}/>`，见 [components/Icon.md](components/Icon.md)）；**不要**用 eview-ui 的图标组件（Icon/SvgIcon/svg-icons/IconButton 均禁用）也不要用 `@/shared/Icon` 旧 shim。
+> 图标双模块（按图标来源选）：lucide 用 `@/shared/Icon`（`<Icon src="/uploads/icons/x.svg" size="1rem"/>`，CSS-mask、currentColor 继承）；IconPlus 用 `@/shared/SvgIcon`（`<SvgIcon src="ic_..." type? size?/>` / `useIcon("ic_...", {type?, color?, size?})`，transform 烘焙 variant+color），见 [components/Icon.md](components/Icon.md)。模板里的 `inbox`/`arrow_up`/`check_circle`/`x_circle`/`alert_circle`/`info` 等是 IconPlus 名（getIconInfo 解析，内网）→ 用 `<SvgIcon src="名">`；**不要**用 eview-ui 的图标组件（Icon/SvgIcon/svg-icons/IconButton 均禁用）、也不要用 `useIconUrl`（已删）。
 > 以下示例用 `var(--*)` 表示源项目 token——具体变量名按源项目实际使用替换。
 
 

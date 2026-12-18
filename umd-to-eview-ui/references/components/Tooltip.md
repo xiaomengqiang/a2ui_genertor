@@ -167,7 +167,7 @@ const style = {
 
 ```jsx
 import Tooltip from "eview-ui/Tooltip";
-import { SvgIcon } from "@/shared/SvgIcon";
+import { Icon } from "@/shared/Icon";
 
 // trigger 含 focus 满足无障碍需求
 <Tooltip
@@ -176,7 +176,7 @@ import { SvgIcon } from "@/shared/SvgIcon";
   placement="topLeft"
   trigger={["hover", "focus"]}
 >
-  <SvgIcon src="help" size={16} tabIndex={0} />
+  <Icon src="/uploads/icons/help.svg" size="1rem" tabIndex={0} />
 </Tooltip>
 ```
 

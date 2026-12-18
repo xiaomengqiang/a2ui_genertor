@@ -342,7 +342,7 @@ FormItem会劫持子组件的value和onChange属性（你也可以通过给FormI
 import Form from 'eview-ui/FormPro';
 import TextField from 'eview-ui/TextField';
 import Tooltip from 'eview-ui/Tooltip';
-import { SvgIcon } from "@/shared/SvgIcon";
+import { Icon } from "@/shared/Icon";
 
 // validateErrorType='none' 时，自定义组件内部通过 form.getError 取校验结果自行展示
 const InputWithCustomErrorTip = (props) => {
@@ -359,7 +359,7 @@ const Label = (props) => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
     <span style={{ marginRight: '0.25rem' }}>{props.label}</span>
     <Tooltip content={props.hint} trigger='click'>
-      <SvgIcon src="help" size={14} style={{ marginLeft: '2px' }} />
+      <Icon src="/uploads/icons/help.svg" size="0.875rem" style={{ marginLeft: '2px' }} />
     </Tooltip>
   </div>
 );

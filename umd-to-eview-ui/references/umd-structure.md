@@ -91,26 +91,25 @@ index.page.html (~2000 行)
 
 ### 5.1 源项目 icon 组件结构（背景，不搬入）
 
-源项目的 icon 组件（通常 `assets/shared/icon.jsx` 或 `icons.js`）做三件事：
+源项目的 icon 组件（ict-coder 新产物用 `public/shared/icon.jsx` + `public/shared/icon-plus.jsx`，旧产物 `assets/shared/icon.jsx`）分两个件：
 
-1. **Lucide SVG path 表**：`lucide-icon-nodes.json`（~763KB），离线兜底
-2. **运行时 fetch icon-plus 在线**：`fetch(getConfig)` 探测 → `fetch(getIconInfo?keyword=xxx)` 查名 → `fetch(getIcon?url=xxx&style=xxx&color=xxx&fileType=svg)` 取 SVG → `dangerouslySetInnerHTML` 注入
-3. **缓存 + 状态管理**：`plusState`、`iconInfoMap`、`svgCache`
+1. **lucide（`icon.jsx`）**：本地 SVG 文件（`public/uploads/icons/{name}.svg`），CSS-mask 渲染（`backgroundColor: currentColor` + `maskImage`），`stroke="currentColor"`，不联网
+2. **icon-plus（`icon-plus.jsx`）**：`<IconPlus name="ic_<domain>_<rest>" variant>` ——运行时 `fetch(getIconInfo?keyword=xxx)` 查名得 **模板** SVG URL（带 `rule-id` + LZW 压缩 `rule-config`，编码 lined/filled/two-tone/bg 全 variant 分支，颜色 `__COLOR__` 占位符而非 currentColor）→ `fetch(getIcon?url=...&color=&size=&style=&fileType=svg)` 取 SVG → `dangerouslySetInnerHTML` 注入。`variant` prop 默认 `"lined"`，取值 `lined`/`filled`/`two-tone`/`circle`/`square`；服务端按 style 渲染对应 variant 分支
+3. **缓存**：`iconInfoMap`、`svgCache`
 
-> 本 skill **不搬入**源 icon.jsx——其 fetch/color/transform 能力已由 scaffold 自带的 `@/shared/SvgIcon` 模块（`src/shared/SvgIcon/`，含 `SvgIcon.jsx` + `core/` 引擎）提供并增强（SvgIcon/getIconBase64/getIconSvg/useIcon 四件套）。源 `<Icon name>` 调用点由步骤 7 转 `<SvgIcon src=.../>` / `useIcon`（见硬约束 8 与 [components/Icon.md](components/Icon.md)）。
+> 注意 getIconInfo 返回的是**模板 SVG**（含 variant 分支 + `__COLOR__` 占位符），不是扁平 currentColor SVG——直接 CSS-mask 该 URL 会丢 variant 与色，故 IconPlus 必须经 `transform.js` 烘焙（见 5.2）。
 
-### 5.2 转换时用 @/shared/SvgIcon 替换
+### 5.2 转换时用 @/shared/Icon（lucide）+ @/shared/SvgIcon（IconPlus）
 
-源 `<Icon name size color>` 调用点**不保留原 shim**（零改动保留策略已废弃）——由步骤 7 的 P 类按 keyDiffs 转 `@/shared/SvgIcon`：独立调用点与 ReactNode 型 icon prop → `<SvgIcon src={name} size color/>`（interactiveProps 原样透传）；string 型 icon prop → `useIcon(name,{size,color?})` 主题响应式预载 base64 data URL（Button 彩色 status 传 `color`，其余/default 不传自动跟随主题）。禁止改用 eview-ui 的 `Icon`/`SvgIcon`/`svg-icons`/`IconButton`（均废弃/禁用）。
+本 skill **不搬入**源 `public/shared/icon.jsx`/`icon-plus.jsx`——两类图标各用专门模块：`@/shared/Icon`（`src/shared/Icon/`：`Icon.jsx` CSS-mask 组件，lucide 专用）+ `@/shared/SvgIcon`（`src/shared/SvgIcon/`：`transform.js` 选 variant 分支 + `__COLOR__` 占位符代入烘焙色、`useIcon` 主题响应式 base64，IconPlus 专用）。源 `<Icon src>`（lucide）/ `<IconPlus name variant>`（IconPlus）调用点由步骤 7 转：
+- **lucide** → `<Icon src="/uploads/icons/x.svg" size="1rem" .../>`（ReactNode 位 / 独立调用点；路径改写 `./public/uploads/`→`/uploads/`）；string 型 icon prop 直接传路径字符串。
+- **IconPlus** → `<SvgIcon src="ic_x" type="filled" color? size? .../>`（ReactNode 位 / 独立调用点；`name`→`src`、`variant`→`type` 透传）；string 型 icon prop 用 `useIcon("ic_x", {type, color?, size?})` 返回主题响应式 base64 字符串。
 
-### 5.3 vite.config.js 的 icon-plus proxy
+interactiveProps 原样透传（`iconCallSites[].interactiveProps` / `iconPlusCallSites[].interactiveProps`）。禁止改用 eview-ui 的 `Icon`/`SvgIcon`/`svg-icons`/`IconButton`（均废弃/禁用）、源 `public/shared/icon(plus)` import（不搬入）、`@hui/icon-plus`、`useIconUrl`（已删）。详见硬约束 8 与 [components/Icon.md](components/Icon.md)。
 
-源项目 icon 组件用绝对 URL `https://octo.hdesign.huawei.com` 做 fetch。Vite dev 下直接 fetch 会跨域。scaffold 的 `vite.config.js` 预配了：
+### 5.3 vite.config.js 的 icon-plus proxy（仅 IconPlus 名解析）
 
-1. **transform 插件**：把 `const ICON_API_BASE = "https://octo.hdesign.huawei.com"` 替换为 `const ICON_API_BASE = ""`（走相对路径）
-2. **proxy**：`/assetRepository` 代理到 `https://octo.hdesign.huawei.com`
-
-这样 icon 组件的 fetch 从绝对 URL 变成相对 URL，Vite proxy 转发到 icon-plus 服务，避免跨域。
+`@/shared/SvgIcon` 的 IconPlus 名解析（`getIconInfo` 接口 + 模板 SVG fetch）接口 origin `https://octo.hdesign.huawei.com`。Vite dev 下直接 fetch 绝对 URL 会跨域，scaffold 的 `vite.config.js` 预配 proxy：`^/(assetRepository|designAssets)` → `https://octo.hdesign.huawei.com`（changeOrigin）。`SvgIcon`/`useIcon` 把接口 URL 与解析出的模板 SVG URL 剥成相对路径（`/assetRepository/...`）走 proxy 同源，避免跨域。lucide 是本地 SVG 文件，不联网、不需 proxy。
 
 ## 6. antd ConfigProvider 与暗色模式
 

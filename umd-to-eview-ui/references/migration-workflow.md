@@ -11,7 +11,7 @@
 
 读以下字段：
 - `antdComponents`（keys = 迁移清单）
-- `iconCallSites`（图标调用点——转 `@/shared/SvgIcon`，见 §5.3）/ `chartCallSites`（图表调用点——A 类迁移到 `@nce/eview-react/Chart`，option 必含 `a2ui:true`+`theme`，见 §5.3）
+- `iconCallSites`（lucide `<Icon src>` 调用点）/ `iconPlusCallSites`（`<IconPlus name>` 调用点）——lucide 转 `@/shared/Icon`、IconPlus 转 `@/shared/SvgIcon`（双模块），见 §5.3 / `chartCallSites`（图表调用点——A 类迁移到 `@nce/eview-react/Chart`，option 必含 `a2ui:true`+`theme`，见 §5.3）
 - `ipInputCallSites`（ict-coder 内置 IPInput 手写共享件调用点——A 类注入迁移行）
 - `verification.relativeImports`（应为 `PASS`——步骤 4 已修正路径）
 - `sourceCssColors` / `sourceCssTokens`（步骤 8 色值/token 检查的对照快照）
@@ -32,13 +32,13 @@ node <本 skill 目录>/scripts/build-migration-plan.cjs <目标工程根>
   "keyDiffs": "注意事项表原文差异摘要", "ref": "components/Button.md", "files": ["src/views/AppShell.jsx"] }
 ```
 
-类别：**A** = 有对应（改导入 + props，见 §7.1）；**B** = 无对应（手写，见 §7.2）；**P** = 特殊处理（Icon 调用点转 `@/shared/SvgIcon`，见 §5.3）。
+类别：**A** = 有对应（改导入 + props，见 §7.1）；**B** = 无对应（手写，见 §7.2）；**P** = 特殊处理（Icon 调用点转 `@/shared/Icon`（lucide）/ `@/shared/SvgIcon`（IconPlus），双模块，见 §5.3）。
 
-后续步骤直接读 `migrationPlanEui` 作为分类评估清单，**无需手动通读各组件 md 的注意事项区块**；A 类组件按 `ref` 读 `components/<Name>.md`（迁移注意事项与完整 API 同文件），B 类按 `ref` 读 [handwrite-templates.md](handwrite-templates.md)，P 类按 keyDiffs 处理（Icon 转 `@/shared/SvgIcon`）；Chart 走 A 类（ref 读 [components/Chart.md](components/Chart.md)，option 必含 `a2ui:true`+`theme`）。
+后续步骤直接读 `migrationPlanEui` 作为分类评估清单，**无需手动通读各组件 md 的注意事项区块**；A 类组件按 `ref` 读 `components/<Name>.md`（迁移注意事项与完整 API 同文件），B 类按 `ref` 读 [handwrite-templates.md](handwrite-templates.md)，P 类按 keyDiffs 处理（Icon 双模块：lucide→`@/shared/Icon`、IconPlus→`@/shared/SvgIcon`）；Chart 走 A 类（ref 读 [components/Chart.md](components/Chart.md)，option 必含 `a2ui:true`+`theme`）。
 
 ### 5.3 图标与图表：转换与保留策略
 
-- **图标**：`iconCallSites` 列出的调用点按 keyDiffs 转 `@/shared/SvgIcon`——源 `<Icon name>` 调用点转 `<SvgIcon src=.../>`（interactiveProps 原样透传）；eview-ui 组件 string 型 icon prop（`leftIcon`/`rightIcon`/`icon`/`iconUrl`/`iconLeaf` 等，收图片路径/base64）用 `useIcon(name,{size,color?})` 主题响应式预载 base64 data URL 传入（Button 彩色 status 传 `color`，其余/default 不传自动跟随主题）；ReactNode 型 icon prop（`Menu.SubMenu.icon`/`MenuItem.icon`/`PopUpMenu.icon`）用 `<SvgIcon>`。不转 eview-ui `Icon`/`SvgIcon`/`svg-icons`/`IconButton`（禁用）。步骤 8 `check-imports.cjs` 校验路径合规（无 `@/shared/Icon` 残留、无 eview-ui 图标组件导入）。
+- **图标**：双模块——`iconCallSites`（lucide `<Icon src>`）转 `@/shared/Icon`、`iconPlusCallSites`（`<IconPlus name="ic_..." variant>`）转 `@/shared/SvgIcon`，按 keyDiffs 处理。**第一类单独图标**（独立 JSX 调用点，直接 ReactNode）：lucide→`<Icon src="/uploads/icons/x.svg"/>`（路径改写 `./public/uploads/`→`/uploads/`）、IconPlus→`<SvgIcon src="ic_x" type="filled"/>`（`name`→`src`、`variant`→`type` 透传）；interactiveProps 原样透传。**第二类组件 icon prop 两步判定 2×2 矩阵**：① 判 eview-ui 该 prop 收 string（路径/URL，如 `leftIcon`/`rightIcon`/`icon`/`iconUrl`/`iconLeaf`）还是 ReactNode（如 `Menu.SubMenu.icon`/`MenuItem.icon`/`PopUpMenu.icon`）；② 判 lucide 还是 IconPlus——string+lucide=直接传路径、string+IconPlus=`useIcon("ic_x",{type,color?,size?})`（主题响应式 base64，不传 color 跟随主题、Button 彩色 status 传 color 如 primary→`#fff`）、ReactNode+lucide=`<Icon src=path>`、ReactNode+IconPlus=`<SvgIcon src=name type=variant>`。不转 eview-ui `Icon`/`SvgIcon`/`svg-icons`/`IconButton`（禁用）、源 `public/shared/icon(plus)` import、`@hui/icon-plus`、`useIconUrl`（已删）。步骤 8 `check-imports.cjs` 校验路径合规（`@/shared/Icon` + `@/shared/SvgIcon` 均放行、无源 `public/shared/icon(plus)` import、无 eview-ui 图标组件导入、无 `useIconUrl`）。
 - **图表**：`chartCallSites` 列出的 `<Chart>` 调用点迁移到 `@nce/eview-react/Chart`（A 类，`migrationPlanEui` 的 `sharedFilesToRemove` 列出待删源共享件）——① 删除源 `assets/shared/chart.jsx` 共享封装（含 `src/components/chart/` 变体），import 改 `import Chart from '@nce/eview-react/Chart'`；② 每个 `<Chart option>` 显式补 `a2ui: true` 与 `theme`（源套壳在 `setSimpleOption` 前自动注入这两项 + watch `.dark` 自动 re-render，改包导入后整体丢失；禁止残留 `setSimpleOption(`）；③ `theme: isDark ? 'hdesign-dark' : 'hdesign-light'`（`isDark` 来自 `useApp()`——context.jsx 的 AppProvider，步骤 3 已保留；禁止静态字符串），推荐 `const chartBase = { a2ui: true, theme: isDark ? 'hdesign-dark' : 'hdesign-light' }` 聚合后展开进各 option；④ `onChartRendered(chart)` 的 `chart` 即 echarts 实例，直接 `.on()/.setOption()`，禁止回调内再调 `getEchartsInstance()`。`hdesign-dark`/`hdesign-light` 是 HUI Charts 图表主题名，与 ConfigProvider `theme`（evening/lightday）两套系统勿混。详见 [components/Chart.md](components/Chart.md) 与硬约束 9；步骤 8 `check-chart-options.cjs` 机器验证（§4.12）。
 
 ### 5.4 eview-ui 样式接入（已确认）
@@ -245,7 +245,7 @@ export const ThemeProvider = ({ children }) => {
 
 | 脚本 | 检查 | 级别 |
 |------|------|------|
-| `check-imports.cjs` | `from 'antd'`/`@ant-design/icons`/`@nce/eview-react` 残留（**例外：`@nce/eview-react/Chart` 白名单放行**，见硬约束 9）；eview-ui 导入规范（默认导入形态 + 4 特例）；`@/shared/Icon` 残留 + eview-ui Icon/SvgIcon/svg-icons/IconButton 禁用 + `@/shared/SvgIcon` 接入 | 硬 FAIL |
+| `check-imports.cjs` | `from 'antd'`/`@ant-design/icons`/`@nce/eview-react` 残留（**例外：`@nce/eview-react/Chart` 白名单放行**，见硬约束 9）；eview-ui 导入规范（默认导入形态 + 4 特例）；图标模块合规——`@/shared/Icon`（lucide）+ `@/shared/SvgIcon`（IconPlus）均放行，源 `public/shared/icon(plus)` import + eview-ui Icon/SvgIcon/svg-icons/IconButton 禁用，`useIconUrl`/`@hui/icon-plus` 不应出现 | 硬 FAIL |
 | `check-select-options.cjs` | options/data 项 `label` 残留（Select/MultipleSelect/InputSelect/SelectPro/SelectCard/CheckboxGroup/RadioGroup/CategoryInput/CategorySearch/Popup/ButtonMenu——eview-ui 全家 `text`） | 硬 FAIL |
 | `check-provider.cjs` | ConfigProvider 存在 + `locale="zh"` + `version="aui3-1"` + `theme` 响应式派生（含 `isDark`/`evening`/`lightday`） | 硬 FAIL |
 | `check-dark-mode.cjs` | 黑白主题双轨：html `.dark` 轨 + ConfigProvider theme 轨（响应式）+ `aui3_1_dark` 旧轨已删 | 硬 FAIL |
@@ -272,7 +272,7 @@ export const ThemeProvider = ({ children }) => {
 1. **GBK 乱码抽查**：抽看几个含中文的 jsx（src/views/、src/components/）确认中文正常；发现乱码用 read+write/edit 重做对应文件（禁 PowerShell 写文件）
 2. **痕迹 grep**（输出应为空）：`grep -rn "\.ant-" src/`（antd CSS 选择器残留）、`grep -rn "\./assets/uploads/" src/`（旧图片路径残留）
 3. **结构完整性**：src/main.jsx / src/app.jsx / package.json / vite.config.js / index.html 存在；src/styles/{base,light,theme,dark}.css 齐全；public/uploads/ 有文件（仅当 `.umd-conversion.json` 的 uploadsAssets.copiedCount > 0）
-4. **图标/图表抽查**：图标——`@/shared/SvgIcon` 接入合规（无 `@/shared/Icon` 残留、无 eview-ui Icon/SvgIcon/svg-icons/IconButton 导入）；图表——`<Chart>` import 为 `@nce/eview-react/Chart`（无 `assets/shared/chart.jsx` 残留 import、无 `setSimpleOption(` 残留），每个 `<Chart option>` 含 `a2ui: true` + `theme`（`isDark` 派生 `hdesign-dark`/`hdesign-light`，非静态字符串）
+4. **图标/图表抽查**：图标——`@/shared/Icon`（lucide）+ `@/shared/SvgIcon`（IconPlus）双模块均接入合规（无源 `public/shared/icon(plus)` import、无 eview-ui Icon/SvgIcon/svg-icons/IconButton 导入、无 `useIconUrl`）；图表——`<Chart>` import 为 `@nce/eview-react/Chart`（无 `assets/shared/chart.jsx` 残留 import、无 `setSimpleOption(` 残留），每个 `<Chart option>` 含 `a2ui: true` + `theme`（`isDark` 派生 `hdesign-dark`/`hdesign-light`，非静态字符串）
 5. **待内网确认项**（仅剩 .npmrc scope 源——样式接入路径已确认 `@cloudsop/eview-ui/style/aui3.1.less`）的执行结果向用户汇报
 
 ### 向用户汇报
@@ -281,7 +281,7 @@ export const ThemeProvider = ({ children }) => {
 
 ## §4 验证脚本判定细则
 
-- **§4.1 check-imports**：业务代码（跳过 `src/shared/`、`src/shared/SvgIcon/`、`node_modules`）出现 `from 'antd'`、`from 'antd/...'`、`from '@ant-design/icons'`、`from '@nce/eview-react'`（**例外：`@nce/eview-react/Chart` 白名单放行**——`@cloudsop/eview-ui` 无 Chart，走 `@nce/eview-react/Chart`，见硬约束 9）任一 → FAIL。**旧版 Pro 组件导入**（`eview-ui/Select`、`eview-ui/Table`、`eview-ui/Dialog`、`eview-ui/MessageDialog`、`eview-ui/Form` 精确路径，不含 *Pro 后缀）→ FAIL（LEGACY_PRO_USED——有 Pro 版一律用 Pro 版）。裸包名导入（`from 'eview-ui/...'`）→ FAIL（EVUI_UNSCOPED_IMPORT）。eview-ui 导入非默认形态（`import { X } from '@cloudsop/eview-ui'`）→ FAIL（特例 4 组件白名单：Tab 的 TabItem、GridLayout 的 Row/Col、Panel 解构、RangePicker 解构）。**图标路径**：`@/shared/Icon` 或 `assets/shared/icon` 残留 → FAIL（SHIM_PATH_RESIDUE——应 `@/shared/SvgIcon`）；`eview-ui/Icon`、`eview-ui/SvgIcon`、`eview-ui/svg-icons`、`eview-ui/IconButton` → FAIL（EVUI_ICON_FORBIDDEN——图标统一 `@/shared/SvgIcon`）。
+- **§4.1 check-imports**：业务代码（跳过 `src/shared/`、`src/shared/Icon/`、`src/shared/SvgIcon/`、`node_modules`）出现 `from 'antd'`、`from 'antd/...'`、`from '@ant-design/icons'`、`from '@nce/eview-react'`（**例外：`@nce/eview-react/Chart` 白名单放行**——`@cloudsop/eview-ui` 无 Chart，走 `@nce/eview-react/Chart`，见硬约束 9）任一 → FAIL。**旧版 Pro 组件导入**（`eview-ui/Select`、`eview-ui/Table`、`eview-ui/Dialog`、`eview-ui/MessageDialog`、`eview-ui/Form` 精确路径，不含 *Pro 后缀）→ FAIL（LEGACY_PRO_USED——有 Pro 版一律用 Pro 版）。裸包名导入（`from 'eview-ui/...'`）→ FAIL（EVUI_UNSCOPED_IMPORT）。eview-ui 导入非默认形态（`import { X } from '@cloudsop/eview-ui'`）→ FAIL（特例 4 组件白名单：Tab 的 TabItem、GridLayout 的 Row/Col、Panel 解构、RangePicker 解构）。**图标路径**：`@/shared/Icon`（lucide）+ `@/shared/SvgIcon`（IconPlus）均为合法模块（跳过两目录）；只有源 `assets|public/shared/icon(plus)` import 残留 → FAIL（SHIM_PATH_RESIDUE——应改 `@/shared/Icon`/`@/shared/SvgIcon`，**注意 `@/shared/SvgIcon` 不再算残留**）；`eview-ui/Icon`、`eview-ui/SvgIcon`、`eview-ui/svg-icons`、`eview-ui/IconButton` → FAIL（EVUI_ICON_FORBIDDEN——图标统一走 `@/shared/Icon`/`@/shared/SvgIcon`，禁用 eview-ui 内置）。
 - **§4.2 check-select-options**：AST 扫描 `.map`/`Array.from`/spread/shorthand/计算键等动态形态里 `label:` 字段残留 → FAIL（拦 LLM 漏改 `label`→`text` 致下拉项文字空白）。
 - **§4.3 check-provider**：全工程无 `<ConfigProvider` → FAIL；有但 `locale` 不是 `"zh"`（或缺）→ FAIL；`version` 非 `aui3-1`（或缺）→ FAIL；`theme` 是静态字符串（无 `isDark`/三元/派生）或缺失 → FAIL。listenTheme 不作要求（实测 theme 单独驱动组件暗色）。
 - **§4.4 check-dark-mode**：检测暗色需求（CSS 有 `.dark` 选择器或 JS 有 `isDark`/`toggleDark`）后验证**双轨**：html 轨（`documentElement` 切 `.dark`）缺 → FAIL；theme 轨（`<ConfigProvider` 的 `theme={…}` 动态派生）缺 → FAIL；`aui3_1_dark` 残留 → FAIL（混入 eview-react 旧骨架）；@nce CSS import 残留 → FAIL。body `data-theme` / `eviewui_aui3_1_*` 类轨**不检查**（组件库内部管理，手写属多余但不算错）。

@@ -42,10 +42,10 @@ const sourceBaseName = path.basename(sourceFile);
 const stats = {
   scriptsExtracted: 0, srcFiles: [],
   styleFiles: [],
-  antdComponents: {}, antdIcons: [], iconCallSites: [],
+  antdComponents: {}, antdIcons: [], iconCallSites: [], iconPlusCallSites: [],
   ipInputCallSites: { sharedFiles: [], imports: [], callSites: [] },
   chartCallSites: { sharedFiles: [], imports: [], callSites: [] },
-  uploadsAssets: { copied: [], copiedCount: 0, pathRewrite: { from: './assets/uploads/', to: '/uploads/' } },
+  uploadsAssets: { copied: [], copiedCount: 0, pathRewrite: { from: './public/uploads/', to: '/uploads/' } },
   // 源项目 CSS token 定义快照（供步骤 8 check-token-drift.cjs 对照防 token 漂移）
   sourceCssTokens: {},
   // 源项目业务 CSS 写死色值快照（供步骤 8 check-css.cjs 对照防色值漂移）
@@ -80,7 +80,7 @@ function copyStyleFiles() {
       /url\(\s*['"]?(?:\.\.\/)*(?:\.\/)?(?:assets\/)?(font\/HarmonyOS_SansSC\/[^'")\s]+)['"]?\s*\)/g,
       "url('/$1')"
     );
-    content = content.replace(/\.\/assets\/uploads\//g, '/uploads/');
+    content = content.replace(/\.\/(?:assets|public)\/uploads\//g, '/uploads/');
     const baseDest = path.join(stylesDir, 'base.css');
     fs.appendFileSync(baseDest, `\n\n/* 以下从源项目 assets/style/base.css 拷贝（@font-face 字体路径已改写为 Vite /font/ 绝对路径，uploads 图片路径改写为 /uploads/） */\n\n${content}\n`, 'utf8');
     cssFilesWritten.push('src/styles/base.css');
@@ -379,9 +379,35 @@ if (i18nInfo.antdLocaleImports.length) console.log(`[extract-umd] antd locale �
 if (i18nInfo.antdLocaleFiles.length) console.log(`[extract-umd] 自写 antd locale 文件(dayjs 注册): ${i18nInfo.antdLocaleFiles.join(', ')}`);
 if (i18nInfo.businessLocaleFiles.length) console.log(`[extract-umd] 业务语言包文件: ${i18nInfo.businessLocaleFiles.length} 个`);
 
-// ========== 4.6 扫描 <Icon name> 调用点（供步骤 5 迁移计划 P 类注入 + 步骤 7 转 @/shared/SvgIcon 预定位） ==========
+// ========== 4.6 扫描 <Icon src> / <IconPlus name variant> 调用点（供步骤 5 迁移计划 P 类注入 + 步骤 7 双模块转换预定位：lucide→@/shared/Icon、IconPlus→@/shared/SvgIcon） ==========
+// ict-coder 新图标产物分两类（<Icon\b 与 <IconPlus\b 天然不交叠——\b 词界隔开 Icon / IconPlus）：
+//   - lucide <Icon src="./public/uploads/icons/x.svg"> —— 本地 SVG 路径，CSS-mask，不联网 → iconCallSites（读 src）
+//   - icon-plus <IconPlus name="ic_<domain>_<rest>" variant color size> —— 图标名（ic_ 标识符），经 getIconInfo 接口取模板 SVG → iconPlusCallSites（读 name + variant/color/size）
+// 两类均记 tagText + interactiveProps（含值签名），供步骤 7 按 keyDiffs 双模块改写（lucide→<Icon src=path>、IconPlus→<SvgIcon src=name type=variant>）、逐 prop 搬迁交互能力。
 
-function scanIconCallSites() {
+// 交互 props 名清单（命即记进 *.interactiveProps，供下游 check 精确配对核对）
+const INTERACTIVE_PROP_RE = /\b(onClick|onDoubleClick|onMouseDown|onMouseUp|onMouseEnter|onMouseLeave|onMouseMove|onMouseOver|onMouseOut|onKeyDown|onKeyPress|onKeyUp|onFocus|onBlur|onTouchStart|onTouchEnd|onTouchMove|onPress|title|aria-[A-Za-z-]+|role|tabIndex|style|className|class|id|data-[A-Za-z-]+)\b/;
+
+// 逐 prop 匹配：prop名 = {值} / prop名 = "值" / prop名 = '值' / prop名（布尔简写）
+const INTERACTIVE_PROP_EXTRACT_RE = /\b(onClick|onDoubleClick|onMouseDown|onMouseUp|onMouseEnter|onMouseLeave|onMouseMove|onMouseOver|onMouseOut|onKeyDown|onKeyPress|onKeyUp|onFocus|onBlur|onTouchStart|onTouchEnd|onTouchMove|onPress|title|role|tabIndex|aria-[A-Za-z-]+|data-[A-Za-z-]+|style|className|class|id)\b\s*(?:(=)\s*(?:\{([^}]*)\}|["']([^"']*)["']))?/g;
+
+// IconPlus 额外提取 variant/color/size（转换输入：variant→type、color/size 透传）
+// 这些不是 interactiveProps（不在上面的清单），单独提取写入 site 供步骤 7 keyDiffs 使用
+const ICONPLUS_EXTRA_PROP_RE = /\b(variant|color|size)\b\s*(?:=\s*(?:\{([^}]*)\}|["']([^"']*)["']))?/g;
+function extractIconPlusExtraProps(tagText) {
+  const out = {};
+  ICONPLUS_EXTRA_PROP_RE.lastIndex = 0;
+  let m;
+  while ((m = ICONPLUS_EXTRA_PROP_RE.exec(tagText)) !== null) {
+    const name = m[1];
+    const val = m[2] !== undefined ? m[2].trim() : (m[3] !== undefined ? m[3] : null);
+    if (val !== null && val !== '') out[name] = val;
+  }
+  return out;
+}
+
+// 通用扫描：扫 <TagName ...> 调用点，读取 iconProp（lucide 读 src、icon-plus 读 name）字面量/动态值 + 交互 props
+function scanIconTagCallSites(tagName, iconProp) {
   const callSites = [];
 
   // 扫描范围：collectScanFiles（src/ + 根级 jsx）+ index.page.html 本身（ict-coder 产物源码常内联在 HTML）
@@ -390,46 +416,41 @@ function scanIconCallSites() {
     scanTargets.push({ fullPath: sourceFile, relFile: path.basename(sourceFile) });
   }
 
-  // 交互 props 名清单（供步骤 7 转 <SvgIcon> 时搬迁 interactiveProps 到 SvgIcon，不丢失交互能力）
-  // 命中即记进 iconCallSites.interactiveProps（含 tagText 完整标签文本），供迁移时逐 prop 搬迁
-  const INTERACTIVE_PROP_RE = /\b(onClick|onDoubleClick|onMouseDown|onMouseUp|onMouseEnter|onMouseLeave|onMouseMove|onMouseOver|onMouseOut|onKeyDown|onKeyPress|onKeyUp|onFocus|onBlur|onTouchStart|onTouchEnd|onTouchMove|onPress|title|aria-[A-Za-z-]+|role|tabIndex|style|className|class|id|data-[A-Za-z-]+)\b/;
+  const tagRe = new RegExp(`<${tagName}\\b`, 'g');
+  const litRe = new RegExp(`${iconProp}\\s*=\\s*["']([^"']+)["']`);
+  const dynRe = new RegExp(`${iconProp}\\s*=\\s*\\{([^}]+)\\}`);
 
   for (const { fullPath, relFile } of scanTargets) {
     const code = fs.readFileSync(fullPath, 'utf8');
-
-    const iconRe = /<Icon\b/g;
     let m;
-    while ((m = iconRe.exec(code)) !== null) {
+    while ((m = tagRe.exec(code)) !== null) {
       const startPos = m.index;
       // 窗口扩到 600 容纳多行 + 多 props 的调用点（原 300 可能截断 title/onClick）
       const window = code.slice(startPos, startPos + 600);
       const lineNum = code.slice(0, startPos).split('\n').length;
 
-      const nameLitMatch = window.match(/name\s*=\s*["']([^"']+)["']/);
-      const nameDynMatch = window.match(/name\s*=\s*\{([^}]+)\}/);
-
-      let nameValue = null;
-      let nameType = 'none';
-
-      if (nameLitMatch) {
-        nameValue = nameLitMatch[1];
-        nameType = 'literal';
-      } else if (nameDynMatch) {
-        nameValue = nameDynMatch[1].trim();
-        nameType = 'dynamic';
+      const litMatch = window.match(litRe);
+      const dynMatch = window.match(dynRe);
+      let value = null;
+      let type = 'none';
+      if (litMatch) {
+        value = litMatch[1];
+        type = 'literal';
+      } else if (dynMatch) {
+        value = dynMatch[1].trim();
+        type = 'dynamic';
       }
 
       // 提取本调用点的交互 props 清单（含值签名，供下游 check 精确配对核对）
-      // 截取整个 <Icon ...> 标签（平衡 /> 或 </Icon>）
+      // 截取整个 <Tag ...> 标签（平衡 /> 或 </Tag>）
       let tagEnd = window.indexOf('/>');
-      if (tagEnd < 0) tagEnd = window.indexOf('</Icon>');
+      if (tagEnd < 0) tagEnd = window.indexOf(`</${tagName}>`);
       if (tagEnd < 0) tagEnd = window.length;
       const tagText = window.slice(0, tagEnd);
       const interactiveProps = [];
       let pm;
-      // 逐 prop 匹配：prop名 = {值} / prop名 = "值" / prop名 = '值' / prop名（布尔简写）
-      const propRe = /\b(onClick|onDoubleClick|onMouseDown|onMouseUp|onMouseEnter|onMouseLeave|onMouseMove|onMouseOver|onMouseOut|onKeyDown|onKeyPress|onKeyUp|onFocus|onBlur|onTouchStart|onTouchEnd|onTouchMove|onPress|title|role|tabIndex|aria-[A-Za-z-]+|data-[A-Za-z-]+|style|className|class|id)\b\s*(?:(=)\s*(?:\{([^}]*)\}|["']([^"']*)["']))?/g;
-      while ((pm = propRe.exec(tagText)) !== null) {
+      INTERACTIVE_PROP_EXTRACT_RE.lastIndex = 0;
+      while ((pm = INTERACTIVE_PROP_EXTRACT_RE.exec(tagText)) !== null) {
         const propName = pm[1];
         const hasValue = pm[2] === '=';
         const valueExpr = pm[3] !== undefined ? pm[3].trim() : (pm[4] !== undefined ? pm[4] : null);
@@ -439,9 +460,9 @@ function scanIconCallSites() {
       const site = {
         file: relFile,
         line: lineNum,
-        name: nameValue,
-        type: nameType,
-        tagText, // 完整原始 <Icon .../> 标签文本，供步骤 7 按 keyDiffs 改写为 <SvgIcon src=.../>
+        [iconProp]: value,
+        type,
+        tagText, // 完整原始 <Tag .../> 标签文本，供步骤 7 按 keyDiffs 改写为 <Icon src=.../>
       };
       // 仅当有交互 props 时记录（避免普通静态图标站点膨胀交接文件）
       if (interactiveProps.length) {
@@ -454,13 +475,39 @@ function scanIconCallSites() {
   return callSites;
 }
 
+function scanIconCallSites() {
+  // lucide：<Icon src="./public/uploads/icons/x.svg"> —— 读 src prop
+  return scanIconTagCallSites('Icon', 'src');
+}
+
+function scanIconPlusCallSites() {
+  // icon-plus：<IconPlus name="ic_public_files" variant="filled" color size onClick/> —— 读 name（ic_ 标识符）
+  // 额外提取 variant/color/size（转换输入：variant→<SvgIcon type>、color/size 透传），写入 site
+  const sites = scanIconTagCallSites('IconPlus', 'name');
+  for (const site of sites) {
+    const extra = extractIconPlusExtraProps(site.tagText);
+    if (extra.variant) site.variant = extra.variant;
+    if (extra.color) site.color = extra.color;
+    if (extra.size) site.size = extra.size;
+  }
+  return sites;
+}
+
 stats.iconCallSites = scanIconCallSites();
+stats.iconPlusCallSites = scanIconPlusCallSites();
 
 if (stats.iconCallSites.length) {
   const literal = stats.iconCallSites.filter(s => s.type === 'literal').length;
   const dynamic = stats.iconCallSites.filter(s => s.type === 'dynamic').length;
-  const noneName = stats.iconCallSites.filter(s => s.type === 'none').length;
-  console.log(`[extract-umd] <Icon> 调用点: ${stats.iconCallSites.length} 处 (字面量=${literal}, 动态=${dynamic}, 无name=${noneName})`);
+  const noneSrc = stats.iconCallSites.filter(s => s.type === 'none').length;
+  console.log(`[extract-umd] <Icon> 调用点: ${stats.iconCallSites.length} 处 (字面量=${literal}, 动态=${dynamic}, 无src=${noneSrc})`);
+}
+
+if (stats.iconPlusCallSites.length) {
+  const literal = stats.iconPlusCallSites.filter(s => s.type === 'literal').length;
+  const dynamic = stats.iconPlusCallSites.filter(s => s.type === 'dynamic').length;
+  const noneName = stats.iconPlusCallSites.filter(s => s.type === 'none').length;
+  console.log(`[extract-umd] <IconPlus> 调用点: ${stats.iconPlusCallSites.length} 处 (字面量=${literal}, 动态=${dynamic}, 无name=${noneName})`);
 }
 
 // ========== 4.6b 扫描源 antd 输入/包壳对应组件调用点的 style/className（快照记入 inputPropCallSites） ==========
@@ -656,12 +703,18 @@ if (stats.ipInputCallSites.callSites.length) {
 // CSS 改写已在上文 §1 buckets 生成后统一完成（CSS 文件由 extract-umd 写、子 agent 不碰）。
 
 function copyUploadsAssets() {
-  const result = { copied: [], copiedCount: 0, pathRewrite: { from: './assets/uploads/', to: '/uploads/' } };
-  const srcUploadsDir = path.join(sourceDir, 'assets', 'uploads');
-  if (!fs.existsSync(srcUploadsDir)) {
-    console.log('[extract-umd] 源项目无 assets/uploads/ 目录，跳过图片资源拷贝');
+  // ict-coder 新产物用 public/uploads/（与 preview 一致），旧产物用 assets/uploads/ —— 优先 public/，回退 assets/
+  const candidates = [
+    { dir: path.join(sourceDir, 'public', 'uploads'), from: './public/uploads/' },
+    { dir: path.join(sourceDir, 'assets', 'uploads'), from: './assets/uploads/' },
+  ];
+  const found = candidates.find(c => fs.existsSync(c.dir));
+  const result = { copied: [], copiedCount: 0, pathRewrite: { from: found ? found.from : './public/uploads/', to: '/uploads/' } };
+  if (!found) {
+    console.log('[extract-umd] 源项目无 public/uploads/ 或 assets/uploads/ 目录，跳过图片资源拷贝');
     return result;
   }
+  const srcUploadsDir = found.dir;
   const destUploadsDir = path.join(resolvedOutput, 'public', 'uploads');
   let copiedCount = 0;
   function copyDir(src, dest) {
@@ -687,7 +740,7 @@ function copyUploadsAssets() {
 stats.uploadsAssets = copyUploadsAssets();
 
 if (stats.uploadsAssets.copiedCount) {
-  console.log(`[extract-umd] 拷贝 assets/uploads/ 图片资源: ${stats.uploadsAssets.copiedCount} 个文件 → public/uploads/`);
+  console.log(`[extract-umd] 拷贝 ${stats.uploadsAssets.pathRewrite.from} 图片资源: ${stats.uploadsAssets.copiedCount} 个文件 → public/uploads/`);
 }
 
 // ========== 4.9 扫描 Chart 调用点（ict-coder 内置图表共享件，非 antd 导入，extract-umd 默认扫不到） ==========
@@ -774,6 +827,7 @@ const handoff = {
   antdComponents: stats.antdComponents,
   antdIcons: stats.antdIcons,
   iconCallSites: stats.iconCallSites,
+  iconPlusCallSites: stats.iconPlusCallSites,
   inputPropCallSites: stats.inputPropCallSites,
   ipInputCallSites: stats.ipInputCallSites,
   chartCallSites: stats.chartCallSites,
@@ -822,6 +876,7 @@ console.log(`  src/ 文件: ${stats.srcFiles.length} 个`);
 console.log(`  antd 组件: ${Object.keys(stats.antdComponents).length} 个`);
 console.log(`  antd 图标: ${stats.antdIcons.length} 个`);
   console.log(`  Icon 调用点: ${stats.iconCallSites.length} 处`);
+  console.log(`  IconPlus 调用点: ${stats.iconPlusCallSites.length} 处`);
   if (stats.ipInputCallSites.callSites.length) {
     console.log(`  IPInput 调用点: ${stats.ipInputCallSites.callSites.length} 处 (手写共享件: ${stats.ipInputCallSites.sharedFiles.length} 个, import 来源: ${stats.ipInputCallSites.imports.length} 处)`);
   }

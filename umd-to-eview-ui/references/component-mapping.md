@@ -66,7 +66,7 @@
 | `Statistic` | 手写 | — | 见 §6 |
 | `Skeleton` | 手写 / `Loader` | — | 见 §12 |
 | `Avatar` | 手写 | — | 见 §7 |
-| `Result` | 手写 | — | 手写 `SvgIcon` + 标题/按钮（iconMap: success/error/warn/info）；见 §11 |
+| `Result` | 手写 | — | 手写 `<Icon>` + 标题/按钮（iconMap: success/error/warn/info）；见 §11 |
 | `Image` | 手写 | — | 无对应 |
 | `Comment` | 手写 | — | 无对应 |
 
@@ -102,7 +102,7 @@
 
 | antd | eview-ui | 导入路径 | 关键差异 |
 |------|----------|---------|---------|
-| `@ant-design/icons` | `@/shared/SvgIcon`（scaffold 已提供） | `@/shared/SvgIcon` | 源 `<Icon name size color>` → `<SvgIcon src={name} size={n} color={...}/>`（图标组件）或 `useIcon(name,{size,color?})`（图标字符串，给 string 型 icon prop，主题响应式）；**禁** eview-ui `Icon`/`SvgIcon`/`svg-icons`/`IconButton`、`@/shared/Icon` 旧路径（见硬约束 8 + [Icon.md](components/Icon.md)） |
+| ict-coder 图标（lucide `<Icon src="./public/uploads/icons/x.svg">` / IconPlus `<IconPlus name="ic_..." variant>`；残留 `@ant-design/icons` 一并删） | `@/shared/Icon`（lucide）+ `@/shared/SvgIcon`（IconPlus） | `@/shared/Icon` / `@/shared/SvgIcon` | 双模块：lucide 扁平 currentColor 无 variant 走 `@/shared/Icon`；IconPlus 模板需烘焙 variant+color 走 `@/shared/SvgIcon`。**第一类单独图标**（独立 JSX 调用点，直接 ReactNode）：lucide→`<Icon src="/uploads/icons/x.svg"/>`、IconPlus→`<SvgIcon src="ic_x" type="filled"/>`。**第二类组件 icon prop 两步判定 2×2 矩阵**：① 判 eview-ui 该 prop 收 string（路径/URL）还是 ReactNode（查组件分类表）；② 判 lucide 还是 IconPlus——string+lucide=直接传路径 `/uploads/icons/x.svg`、string+IconPlus=`useIcon("ic_x",{type,color?,size?})`（主题响应式 base64）、ReactNode+lucide=`<Icon src=path>`、ReactNode+IconPlus=`<SvgIcon src=name type=variant>`。`variant`→`type` 透传（`ICON_TYPE_TO_STYLE` 别名 two-tone/circle/square 直接收）；lucide 路径改写 `./public/uploads/`→`/uploads/`；interactiveProps 原样透传。**禁** eview-ui `Icon`/`SvgIcon`/`svg-icons`/`IconButton`、源 `public/shared/icon(plus)` import、`@hui/icon-plus`、`useIconUrl`（已删）（见硬约束 8 + [Icon.md](components/Icon.md)） |
 
 ## 成员拆解（compound——机器按 import 名定不了，须按文件实际 JSX 子用法定）
 

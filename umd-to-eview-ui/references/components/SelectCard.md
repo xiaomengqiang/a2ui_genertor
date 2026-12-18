@@ -10,7 +10,7 @@
 
 | antd 写法                    | eview 写法   | 迁移要点                                                                                                                                                                                                                                                                                                    |
 | ---------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Radio.Button` / `Segmented` | `SelectCard` | `data=[{value, text}]`；`onChange(value, event)`（首参即选中值）；`defaultValue`→初始 `value` state（**`value=null` 时取消所有选择**）；`size`→`type`（`default`/`small`，值域不同）；禁用是 **`disable`**（不是 disabled，拼写异常表）；仅适合 ≤7 项的单行展示（文档警告）；`block` 无对应（宽度走 style）；选项带 `icon` → 并入 `text`（`data` 无 `icon` 字段，`text` 可传 ReactNode，用 `<SvgIcon>` 包 inline-flex `<div>`，见 §选项级图标） |
+| `Radio.Button` / `Segmented` | `SelectCard` | `data=[{value, text}]`；`onChange(value, event)`（首参即选中值）；`defaultValue`→初始 `value` state（**`value=null` 时取消所有选择**）；`size`→`type`（`default`/`small`，值域不同）；禁用是 **`disable`**（不是 disabled，拼写异常表）；仅适合 ≤7 项的单行展示（文档警告）；`block` 无对应（宽度走 style）；选项带 `icon` → 并入 `text`（`data` 无 `icon` 字段，`text` 可传 ReactNode，用 `<Icon>` 包 inline-flex `<div>`，见 §选项级图标） |
 
 ## API
 
@@ -109,13 +109,13 @@ SelectCard 的 `data` 形状是 `{ value, text }`——**没有 `icon` 字段**�
 
 **recipe**：
 
-1. 先按 [Icon.md](Icon.md) 把选项里的 `icon` 名解析为 `<SvgIcon src={name} size={14} />`。
-2. 把该 `<SvgIcon>` 与原 `text` 文字拼进一个 `<div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>` 作为新的 `text`——图标在前、空格、文字在后。
+1. 先按 [Icon.md](Icon.md) 把选项里的 `icon` 解析为 `<Icon src={path_or_name} size="0.875rem" />`（lucide 传路径 `/uploads/icons/x.svg`、IconPlus 传 `ic_...` 名）。
+2. 把该 `<Icon>` 与原 `text` 文字拼进一个 `<div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>` 作为新的 `text`——图标在前、空格、文字在后。
 3. **删除独立的 `icon` 字段**。
 
 ```jsx
 import SelectCard from "eview-ui/SelectCard";
-import { SvgIcon } from "@/shared/SvgIcon";
+import { Icon } from "@/shared/Icon";
 
 // 前（源 antd Segmented / Radio.Button 选项带 icon）
 const viewOpts = [
@@ -125,12 +125,12 @@ const viewOpts = [
 
 // 后（迁移为 SelectCard：icon 并入 text，删独立 icon 字段）
 const viewOpts = [
-  { text: (<div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><SvgIcon src="lists" size={14} /> 列表</div>), value: "list" },
-  { text: (<div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><SvgIcon src="app" size={14} /> 卡片</div>), value: "card" },
+  { text: (<div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon src="/uploads/icons/lists.svg" size="0.875rem" /> 列表</div>), value: "list" },
+  { text: (<div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon src="/uploads/icons/app.svg" size="0.875rem" /> 卡片</div>), value: "card" },
 ];
 
 const [view, setView] = useState("list");   // defaultValue → 初始 value
 <SelectCard data={viewOpts} value={view} onChange={(v) => setView(v)} />
 ```
 
-> **反面示例**：`{ text: "列表", value: "list", icon: <SvgIcon src="lists" size={14} /> }`——独立 `icon` 字段会被 SelectCard 静默丢弃、图标不渲染。必须并入 `text`（且 `icon` 名是字符串时先转 `<SvgIcon>` 元素再并入，不要留 `icon: "lists"` 字符串）。
+> **反面示例**：`{ text: "列表", value: "list", icon: <Icon src="/uploads/icons/lists.svg" size="0.875rem" /> }`——独立 `icon` 字段会被 SelectCard 静默丢弃、图标不渲染。必须并入 `text`（且 `icon` 名是字符串时先转 `<Icon>` 元素再并入，不要留 `icon: "lists"` 字符串）。

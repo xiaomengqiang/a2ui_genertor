@@ -51,13 +51,13 @@ HelpTip继承自Tooltip组件，以下属性也可使用：
 ### 基本用法
 
 ```jsx
-import { SvgIcon } from '@/shared/SvgIcon'
+import { Icon } from '@/shared/Icon'
 import HelpTip from "eview-ui/HelpTip";
 
 <HelpTip tipContent="arrow left, and you can set the position" />
 <HelpTip arrowDirection="top" position={[0, 30]} tipContent="arrow top" /> {/* position: [top, left] */}
 <HelpTip arrowDirection="bottom" position={[0, 10]} tipContent="arrow bottom" tipStyle={{ width: "200px", backgroundColor: "lightBlue", borderRadius: "5px" }} />
-<HelpTip arrowDirection="right" position={[0, 10]} tipContent={<div><SvgIcon src="error" size={16} /> <span>help tip box support html</span></div>} /> {/* tipContent 支持 ReactNode */}
+<HelpTip arrowDirection="right" position={[0, 10]} tipContent={<div><Icon src="/uploads/icons/error.svg" size="1rem" /> <span>help tip box support html</span></div>} /> {/* tipContent 支持 ReactNode */}
 <HelpTip iconSize={["0.75rem", "0.75rem"]} position={[0, 10]} arrowDirection="left" tipContent={<span>you can set the size of the icon</span>} />
 <HelpTip tipContent="配置 hideArrow 可以将箭头隐藏掉" hideArrow />
 ```

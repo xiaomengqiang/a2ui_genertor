@@ -19,6 +19,10 @@ export const ICON_TYPE_TO_STYLE = {
   'filled-twotone': 'two_colors2',
   'round-bg': 'round_bottom2',
   'square-bg': 'square_bottom2',
+  // 源 <IconPlus variant> 词汇别名（透传作 type，与上面同名 key 映射到同一后端 style）
+  'two-tone': 'two_colors1',
+  'circle': 'round_bottom2',
+  'square': 'square_bottom2',
 };
 
 const RULE_ID_ATTR = 'rule-id';

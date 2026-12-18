@@ -37,14 +37,14 @@
 
 ```jsx
 import Tag from "eview-ui/Tag";
-import { SvgIcon } from "@/shared/SvgIcon";
+import { Icon } from "@/shared/Icon";
 
 <Tag type={"message"} style={{ marginRight: "2rem" }}>
   Tag
 </Tag>
 <Tag type={"message"} hasIcon={true} style={{ marginRight: "2rem" }}>
   <span style={{ display: "inline-block", verticalAlign: "middle", marginRight: "0.125rem" }}>
-    <SvgIcon src="calender" size={12} hoverColor="#191919" />
+    <Icon src="/uploads/icons/calendar.svg" size="0.75rem" />
   </span>
   Tag
 </Tag>
