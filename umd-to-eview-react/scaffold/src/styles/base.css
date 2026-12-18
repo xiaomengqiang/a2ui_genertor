@@ -14,6 +14,9 @@ body.ev_no_wcag *:not([class^="ev"]):focus {
     display: inline-block;
     line-height: 0;
   }
+  .ev_button_icon > span {
+    display: flex;
+  }
 }
 
 /* 走马灯移除内置高度 */
