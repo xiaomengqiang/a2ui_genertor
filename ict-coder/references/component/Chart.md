@@ -15,7 +15,7 @@ flowchart TD
     B -- "未命中" --> D{"是否属于 6 大<br/>ICT 标准图型？"}
     D -- "是<br/>(Bar/Line/Pie/Radar/Gauge/Process)" --> E["分支 2：type = 标准图型<br/>按 §4 传原生 ECharts option"]
     D -- "否<br/>(scatter/heatmap/sankey/treemap 等)" --> F["分支 3：type = custom<br/>传原生 ECharts option 自动注入亮暗主题与轴类规范"]
-    C --> G["大模型执行 Node CLI<br/>scripts/charts/cli.mjs --batch ./charts-input.json --out ./src/charts/options.js"]
+    C --> G["大模型执行 Node CLI<br/>node scripts/charts/cli.mjs --batch {SCAFFOLD_DIR}/src/charts/charts-input.json --out {SCAFFOLD_DIR}/src/charts/options.js"]
     E --> G
     F --> G
     G --> H{"0 警告通过？"}
@@ -47,17 +47,24 @@ scripts/charts/
 
 ### 常用命令（大模型执行）
 
+> **路径与执行目录约定（CRITICAL）**：`cli.mjs` 的 `--batch` / `--input` / `--out` 若传相对路径，均按当前工作目录 `process.cwd()` 解析。执行时**必须使用 `{SCAFFOLD_DIR}` 绝对路径**（或确保 `cwd = {SCAFFOLD_DIR}`），将编译产物输出到 `{SCAFFOLD_DIR}/src/charts/options.js`（临时输入 JSON 编译完成后可删除，页面运行与打包不依赖它），切勿在 skill 目录下执行相对路径命令而污染 skill 本体。
+> **验证前置条件**：`scripts/charts/verify.mjs --dir`（及 `verify-build.mjs --dir` 的图表渲染检查）依赖本机已安装 Chrome / Edge 无头浏览器（或设置环境变量 `CHROME_PATH`）；无浏览器环境会自动打印 `NOTE` 跳过浏览器检查，此时仍可运行 `--spec` 进行离线规范与案例库自检。
+
 ```bash
 # 1. 批量生成整页图表（推荐：混合案例复用 + 6 大标准图型 + custom 非标图，一次输出 light/dark）
-node scripts/charts/cli.mjs --batch ./charts-input.json --out ./src/charts/options.js
+node scripts/charts/cli.mjs --batch "{SCAFFOLD_DIR}/src/charts/charts-input.json" --out "{SCAFFOLD_DIR}/src/charts/options.js"
 
 # 2. 查看归档案例清单
 node scripts/charts/cli.mjs --list-cases
 
 # 3. 单图生成（三种分支统一用 --type：case / 6 大标准图型 / custom）
-node scripts/charts/cli.mjs --type case --case-id line-event-markarea --input ./my-data.json --out ./src/charts/trend.js
-node scripts/charts/cli.mjs --type BarChart --input ./bar.json --theme both --size 720x300
-node scripts/charts/cli.mjs --type custom --input ./scatter.json --theme both
+node scripts/charts/cli.mjs --type case --case-id line-event-markarea --input "{SCAFFOLD_DIR}/src/charts/my-data.json" --out "{SCAFFOLD_DIR}/src/charts/trend.js"
+node scripts/charts/cli.mjs --type BarChart --input "{SCAFFOLD_DIR}/src/charts/bar.json" --theme both --size 720x300
+node scripts/charts/cli.mjs --type custom --input "{SCAFFOLD_DIR}/src/charts/scatter.json" --theme both
+
+# 4. 图表验证（--spec 离线自检无需浏览器；--dir 需本机 Chrome/Edge 或 CHROME_PATH）
+node scripts/charts/verify.mjs --spec
+node scripts/charts/verify.mjs --dir "{SCAFFOLD_DIR}"
 ```
 
 ---

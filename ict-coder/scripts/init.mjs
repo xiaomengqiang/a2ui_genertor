@@ -107,6 +107,7 @@ const STARTER_APP = `// App entry — ICT React page
 //   src/utils/            → pure function utilities (formatNumber, debounce, etc.)
 //   src/hooks/            → custom React hooks (useDebounce, useTableData, etc.)
 //   src/constants/        → enums and config constants (STATUS_MAP, PAGE_SIZE, etc.)
+//   src/charts/           → cli.mjs compiled chart option modules (options.js)
 //   src/styles/           → cross-view shared CSS (utility classes, keyframes; not antd overrides)
 //   Layer 5 layout        → app.jsx                (Provider + root container assembly)
 //
