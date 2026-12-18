@@ -12,7 +12,7 @@
 // 类别说明：
 //   A = 有对应（改导入 + props，注意事项见各组件 md）
 //   B = 无对应（handwrite-templates.md 手写，索引表在其头部）
-//   P = 特殊处理（Icon 调用点：lucide 转 @/shared/Icon、IconPlus 转 @/shared/SvgIcon——由下方 2b 按计数注入，与 md 无关）；
+//   P = 特殊处理（Icon 调用点：统一转 @/shared/Icon 的 <Icon>——lucide 路径→CSS-mask、IconPlus 名→烘焙管线，由下方 2b 按计数注入，与 md 无关）；
 //   Chart 走 A 类（→ @nce/eview-react/Chart，由下方 2c 按计数注入 + sharedFilesToRemove，与 md 无关）
 //
 // 区块标记：组件 md 注意事项区块内 `> 迁移分类：A`（缺省 A）；Icon.md 标 P（跳过解析）。
@@ -256,8 +256,8 @@ for (const [antdName, files] of Object.entries(antdComponents)) {
   });
 }
 
-// ========== 2b. P 类注入：Icon 调用点（lucide 转 @/shared/Icon、IconPlus 转 @/shared/SvgIcon，两类处理） ==========
-// 触发：iconCallSites（lucide <Icon src>）或 iconPlusCallSites（<IconPlus name>）任一非空
+// ========== 2b. P 类注入：Icon 调用点（统一转 @/shared/Icon 的 <Icon>，src 分流：路径→CSS-mask / 名→烘焙管线） ==========
+// 触发：iconCallSites（lucide <Icon src>）或 iconPlusCallSites（<IconPlus name variant>）任一非空
 // （上游 extract-umd.cjs 预扫，含 tagText + interactiveProps 供 step 7 改写）
 const iconInfo = handoff.iconCallSites;
 const iconCallSitesArr = Array.isArray(iconInfo) ? iconInfo : ((iconInfo && iconInfo.callSites) || []);
@@ -271,16 +271,16 @@ if (iconCallSitesArr.length || iconPlusCallSitesArr.length) {
   migrationPlanEui.push({
     antd: 'Icon（源调用点）',
     category: 'P',
-    eview: 'Icon（lucide @/shared/Icon）/ SvgIcon（IconPlus @/shared/SvgIcon）',
-    importPath: '@/shared/Icon | @/shared/SvgIcon',
-    keyDiffs: 'ict-coder 新图标产物分两类（lucide 本地 SVG / IconPlus 模板+variant），**双模块**处理：lucide 用 @/shared/Icon 的 <Icon>（CSS-mask，currentColor 继承，暗色自动跟随，本地不联网）；IconPlus 用 @/shared/SvgIcon 的 <SvgIcon>/useIcon（transform.js 烘焙 variant+color，useIcon 主题响应式，getIconInfo 内网）。import { Icon } from "@/shared/Icon"; import { SvgIcon, useIcon } from "@/shared/SvgIcon"。'
-      + '【第一类：单独图标调用点】（源 <Icon>/<IconPlus> 独立 JSX，直接 ReactNode）：lucide <Icon src="./public/uploads/icons/x.svg" .../> → <Icon src="/uploads/icons/x.svg" size="1rem" .../>（路径改写 ./public/uploads/→/uploads/）；IconPlus <IconPlus name="ic_x" variant="filled" color size .../> → <SvgIcon src="ic_x" type="filled" color? size? .../>（name→src、variant→type 透传）。'
-      + '【第二类：eview-ui 组件 icon prop】两步判定：① 先查该 prop 收路径（string 型：leftIcon/rightIcon/icon/iconUrl/iconLeaf/options[].icon/Accordion.icon 等，内部渲染 <img>/background-image）还是节点（ReactNode 型：Menu.SubMenu.icon/MenuItem.icon/PopUpMenu.icon/Timeline.dot 等）；② 再按 lucide/IconPlus 选——string+lucide=直接传路径字符串 "/uploads/icons/x.svg"；string+IconPlus=useIcon("ic_x",{type:"filled",color?,size?})（主题响应式 base64，不传 color 跟随主题文本色翻转、Button 彩色 status 传 color 如 primary→#fff）；ReactNode+lucide=<Icon src="/uploads/icons/x.svg" size="1rem"/>；ReactNode+IconPlus=<SvgIcon src="ic_x" type="filled" color? size?/>。'
-      + '【通用】variant 默认 lined 可省 type（ICON_TYPE_TO_STYLE 已收 two-tone/circle/square 别名）；interactiveProps 原样透传（读 iconCallSites/iconPlusCallSites 的 tagText + interactiveProps，逐 prop onClick/title/aria-*/role/tabIndex/style/className/id/data-* 搬迁）；string 位 lucide 路径不翻转（<img>/background-image 隔离文档），需随主题翻转放 ReactNode 型位；禁 eview-ui/Icon、eview-ui/SvgIcon、eview-ui/svg-icons、eview-ui/IconButton、源 public/shared/icon.jsx 与 icon-plus.jsx import、@hui/icon-plus/<IconPlus>、useIconUrl（已删）。方法见 components/Icon.md',
+    eview: 'Icon（统一 @/shared/Icon，src 分流：lucide 路径→CSS-mask / IconPlus 名→烘焙）',
+    importPath: '@/shared/Icon',
+    keyDiffs: 'ict-coder 新图标产物分两类（lucide 本地 SVG / IconPlus 模板+variant），**统一一个 <Icon> 组件**（@/shared/Icon，按 src 内部分流，不出现第二个组件标签）：路径/URL/.svg → CSS-mask（backgroundColor:currentColor + maskImage，currentColor 继承父元素、暗色自动跟随，本地不联网）；图标名（ic_...）→ transform 烘焙管线（core/transform.js 经 ICON_TYPE_TO_STYLE 选 variant 分支 + __COLOR__ 代入烘焙色，getIconInfo 取模板，内网；读 useApp().isDark 派生主题色，主题切换重烘焙）。import { Icon, useIcon } from "@/shared/Icon"。'
+      + '【第一类：单独图标调用点】（源 <Icon>/<IconPlus> 独立 JSX，直接 ReactNode）：lucide <Icon src="./public/uploads/icons/x.svg" .../> → <Icon src="/uploads/icons/x.svg" size="1rem" .../>（路径改写 ./public/uploads/→/uploads/）；IconPlus <IconPlus name="ic_x" variant="filled" color size .../> → <Icon src="ic_x" type="filled" color? size? .../>（name→src、variant→type 透传）。**两类都用 <Icon>**。'
+      + '【第二类：eview-ui 组件 icon prop】两步判定 2×2 矩阵：① 先查该 prop 收路径（string 型：leftIcon/rightIcon/icon/iconUrl/iconLeaf/options[].icon/Accordion.icon 等，内部渲染 <img>/background-image）还是节点（ReactNode 型：Menu.SubMenu.icon/MenuItem.icon/PopUpMenu.icon/Timeline.dot 等）；② 再按 lucide/IconPlus 选——string+lucide=useIcon("/uploads/icons/x.svg",{size,color?})（fallbackRecolor 烘色，主题响应式 base64，不再渲染成黑色）；string+IconPlus=useIcon("ic_x",{type:"filled",color?,size?})（不传 color 跟随主题文本色翻转、Button 彩色 status 传 color 如 primary→#fff）；ReactNode+lucide=<Icon src="/uploads/icons/x.svg" size="1rem"/>；ReactNode+IconPlus=<Icon src="ic_x" type="filled" color? size?/>。**string 位都用 useIcon、ReactNode 位都用 <Icon>**。'
+      + '【通用】variant 默认 lined 可省 type（ICON_TYPE_TO_STYLE 已收 two-tone/circle/square 别名）；interactiveProps 原样透传（读 iconCallSites/iconPlusCallSites 的 tagText + interactiveProps，逐 prop onClick/title/aria-*/role/tabIndex/style/className/id/data-* 搬迁）；禁 eview-ui/Icon、eview-ui/SvgIcon、eview-ui/svg-icons、eview-ui/IconButton、源 public/shared/icon.jsx 与 icon-plus.jsx import、@hui/icon-plus/<IconPlus>、useIconUrl（已删）、@/shared/SvgIcon（已并入 @/shared/Icon，不再独立存在）。方法见 components/Icon.md',
     ref: null,
     files: iconFiles,
   });
-  console.log(`[build-migration-plan(eui)] 注入 Icon 转换行（P 类→lucide @/shared/Icon + IconPlus @/shared/SvgIcon，lucide=${iconCallSitesArr.length} + iconPlus=${iconPlusCallSitesArr.length}）: ${iconFiles.length} 个调用文件`);
+  console.log(`[build-migration-plan(eui)] 注入 Icon 转换行（P 类→统一 @/shared/Icon <Icon>，lucide=${iconCallSitesArr.length} + iconPlus=${iconPlusCallSitesArr.length}）: ${iconFiles.length} 个调用文件`);
 }
 
 // ========== 2c. A 类注入：ict-coder Chart 共享件 → @nce/eview-react/Chart ==========
@@ -390,17 +390,15 @@ for (const file of allFiles) {
     }
   }
 
-  // icon 文件：lucide 加 Icon（@/shared/Icon）、IconPlus 加 SvgIcon+useIcon（@/shared/SvgIcon）；标记删 @ant-design/icons + ict-coder 源 icon import
+  // icon 文件：统一加 Icon + useIcon（@/shared/Icon，单模块）；标记删 @ant-design/icons + ict-coder 源 icon import
   const lucideIconFiles = new Set(iconCallSitesArr.map(c => c.file));
   const iconPlusIconFiles = new Set(iconPlusCallSitesArr.map(c => c.file));
   let removeIconsImport = false;
   let removeSourceIconImport = false;
   if (lucideIconFiles.has(file) || iconPlusIconFiles.has(file)) {
-    if (lucideIconFiles.has(file)) addImportsMap['Icon'] = '@/shared/Icon';
-    if (iconPlusIconFiles.has(file)) {
-      addImportsMap['SvgIcon'] = '@/shared/SvgIcon';
-      addImportsMap['useIcon'] = '@/shared/SvgIcon';
-    }
+    // 单模块：任意图标文件都加 Icon（ReactNode 位）+ useIcon（string 位），均来自 @/shared/Icon
+    addImportsMap['Icon'] = '@/shared/Icon';
+    addImportsMap['useIcon'] = '@/shared/Icon';
     removeIconsImport = true;
     removeSourceIconImport = true;
   }

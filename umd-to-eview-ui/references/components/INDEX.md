@@ -88,7 +88,7 @@
 | LinkField | [LinkField.md](LinkField.md) | 文字链接（Typography.Link，children/text + href） |
 | ⛔ IconButton | [IconButton.md](IconButton.md) | 图标按钮（废弃，不用） |
 | IconButtonGroup | [IconButtonGroup.md](IconButtonGroup.md) | 图标按钮组（data 驱动） |
-| Icon | [Icon.md](Icon.md) | 图标方法集（ict-coder 两类·双模块：lucide `<Icon src>` + IconPlus `<IconPlus name="ic_..." variant>`）→ lucide 用 `@/shared/Icon` `<Icon src={path}>`（CSS-mask，currentColor 继承）/ 路径；IconPlus 用 `@/shared/SvgIcon` `<SvgIcon src={name} type={variant}>`（transform 烘焙 variant+color）/ `useIcon(name,{type,color?,size?})`（主题响应式 base64，string 位）；eview-ui 内置 Icon/SvgIcon/svg-icons/IconButton 均禁用 |
+| Icon | [Icon.md](Icon.md) | 图标方法集（ict-coder 两类·单模块：lucide `<Icon src="./public/uploads/icons/x.svg">` + IconPlus `<IconPlus name="ic_..." variant>`）→ 统一 `@/shared/Icon` 的 `<Icon>`（按 `src` 内部分流：路径/URL/`.svg`/`.png`→CSS-mask、图标名 `ic_...`→transform 烘焙管线）+ 通用 `useIcon(src,{type?,color?,size?})`（string 位主题响应式 base64，src 收路径或名）；eview-ui 内置 Icon/SvgIcon/svg-icons/IconButton 均禁用 |
 | ConfigProvider | [ConfigProvider.md](ConfigProvider.md) | 全局配置（locale zh / version aui3 / theme lightday-evening） |
 | performanceDesc | [performanceDesc.md](performanceDesc.md) | 组件性能规格（数据规模上限），非组件 |
 

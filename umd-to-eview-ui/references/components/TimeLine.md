@@ -32,7 +32,7 @@
 const items = [
   { color: 'green', children: '创建 2024-01-01' },
   { color: 'blue',  children: '审批通过', label: '步骤一' },
-  { dot: <SvgIcon src="ic_public_clock" size={14} />, children: '自定义节点' },
+  { dot: <Icon src="ic_public_clock" size={14} />, children: '自定义节点' },
 ];
 <Timeline items={items} />
 ```

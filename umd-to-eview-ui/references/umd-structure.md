@@ -99,17 +99,22 @@ index.page.html (~2000 行)
 
 > 注意 getIconInfo 返回的是**模板 SVG**（含 variant 分支 + `__COLOR__` 占位符），不是扁平 currentColor SVG——直接 CSS-mask 该 URL 会丢 variant 与色，故 IconPlus 必须经 `transform.js` 烘焙（见 5.2）。
 
-### 5.2 转换时用 @/shared/Icon（lucide）+ @/shared/SvgIcon（IconPlus）
+### 5.2 转换时用 @/shared/Icon（单模块统一 `<Icon>` + `useIcon`）
 
-本 skill **不搬入**源 `public/shared/icon.jsx`/`icon-plus.jsx`——两类图标各用专门模块：`@/shared/Icon`（`src/shared/Icon/`：`Icon.jsx` CSS-mask 组件，lucide 专用）+ `@/shared/SvgIcon`（`src/shared/SvgIcon/`：`transform.js` 选 variant 分支 + `__COLOR__` 占位符代入烘焙色、`useIcon` 主题响应式 base64，IconPlus 专用）。源 `<Icon src>`（lucide）/ `<IconPlus name variant>`（IconPlus）调用点由步骤 7 转：
-- **lucide** → `<Icon src="/uploads/icons/x.svg" size="1rem" .../>`（ReactNode 位 / 独立调用点；路径改写 `./public/uploads/`→`/uploads/`）；string 型 icon prop 直接传路径字符串。
-- **IconPlus** → `<SvgIcon src="ic_x" type="filled" color? size? .../>`（ReactNode 位 / 独立调用点；`name`→`src`、`variant`→`type` 透传）；string 型 icon prop 用 `useIcon("ic_x", {type, color?, size?})` 返回主题响应式 base64 字符串。
+本 skill **不搬入**源 `public/shared/icon.jsx`/`icon-plus.jsx`——两类图标合并为单一模块 `@/shared/Icon`（`src/shared/Icon/`：`Icon.jsx` 统一 `<Icon>` 组件按 `src` 内部分流 + `useIcon` 通用主题响应式 base64 hook + `core/` 含 fetch/transform/color/size/lzw）。`<Icon>` 内部按 `isIconName(src)` 分流：
 
-interactiveProps 原样透传（`iconCallSites[].interactiveProps` / `iconPlusCallSites[].interactiveProps`）。禁止改用 eview-ui 的 `Icon`/`SvgIcon`/`svg-icons`/`IconButton`（均废弃/禁用）、源 `public/shared/icon(plus)` import（不搬入）、`@hui/icon-plus`、`useIconUrl`（已删）。详见硬约束 8 与 [components/Icon.md](components/Icon.md)。
+- **路径/URL/`.svg`/`.png`**（lucide）：CSS-mask（`backgroundColor: currentColor` + `maskImage: url(src)`），currentColor 继承父元素、暗色自动跟随，不联网。
+- **图标名 `ic_...`**（IconPlus）：transform 烘焙管线（`fetchSvg` 名→getIconInfo→模板 URL→fetch 模板 SVG → `transformSvgSync` 经 `ICON_TYPE_TO_STYLE` 选 variant 分支 + `__COLOR__` 代入烘焙色 → 内联 `dangerouslySetInnerHTML` 或 base64 img；读 `useApp().isDark` 派生主题文本色）。
+
+源 `<Icon src>`（lucide）/ `<IconPlus name variant>`（IconPlus）调用点由步骤 7 转（两类统一 `<Icon>`）：
+- **第一类·单独图标调用点**（独立 JSX，直接 ReactNode）：两类都用 `<Icon>`——lucide→`<Icon src="/uploads/icons/x.svg" size="1rem" .../>`（路径改写 `./public/uploads/`→`/uploads/`）；IconPlus→`<Icon src="ic_x" type="filled" color? size? .../>`（`name`→`src`、`variant`→`type` 透传）。
+- **第二类·组件 icon prop 两步判定 2×2 矩阵**（string 位都用 `useIcon`、ReactNode 位都用 `<Icon>`）：string+lucide=`useIcon("/uploads/icons/x.svg", {size, color?})`（`fallbackRecolor` 烘色，主题响应式，不再黑）、string+IconPlus=`useIcon("ic_x", {type:"filled", color?, size?})`（不传 color 跟随主题、Button 彩色 status 传 color 如 primary→`#fff`）、ReactNode+lucide=`<Icon src="/uploads/icons/x.svg" size="1rem"/>`、ReactNode+IconPlus=`<Icon src="ic_x" type="filled"/>`。
+
+`useIcon(src, {type, color, size})` 是通用 hook——src 收路径或名（lucide 路径经 `fallbackRecolor` 烘色、IconPlus 名经 transform 烘焙），返回主题响应式 base64 字符串（string 位专用）。interactiveProps 原样透传（`iconCallSites[].interactiveProps` / `iconPlusCallSites[].interactiveProps`）。禁止改用 eview-ui 的 `Icon`/`SvgIcon`/`svg-icons`/`IconButton`（均废弃/禁用）、源 `public/shared/icon(plus)` import（不搬入）、`@hui/icon-plus`、`<IconPlus>`、`useIconUrl`（已删）、`@/shared/SvgIcon`（已并入 `@/shared/Icon`，不再独立存在，导入即 FAIL）。详见硬约束 8 与 [components/Icon.md](components/Icon.md)。
 
 ### 5.3 vite.config.js 的 icon-plus proxy（仅 IconPlus 名解析）
 
-`@/shared/SvgIcon` 的 IconPlus 名解析（`getIconInfo` 接口 + 模板 SVG fetch）接口 origin `https://octo.hdesign.huawei.com`。Vite dev 下直接 fetch 绝对 URL 会跨域，scaffold 的 `vite.config.js` 预配 proxy：`^/(assetRepository|designAssets)` → `https://octo.hdesign.huawei.com`（changeOrigin）。`SvgIcon`/`useIcon` 把接口 URL 与解析出的模板 SVG URL 剥成相对路径（`/assetRepository/...`）走 proxy 同源，避免跨域。lucide 是本地 SVG 文件，不联网、不需 proxy。
+`@/shared/Icon` 的 IconPlus 名解析（`getIconInfo` 接口 + 模板 SVG fetch）接口 origin `https://octo.hdesign.huawei.com`。Vite dev 下直接 fetch 绝对 URL 会跨域，scaffold 的 `vite.config.js` 预配 proxy：`^/(assetRepository|designAssets)` → `https://octo.hdesign.huawei.com`（changeOrigin）。`<Icon src=name>` / `useIcon(name)` 把接口 URL 与解析出的模板 SVG URL 剥成相对路径（`/assetRepository/...`）走 proxy 同源，避免跨域。lucide 是本地 SVG 文件，不联网、不需 proxy。
 
 ## 6. antd ConfigProvider 与暗色模式
 

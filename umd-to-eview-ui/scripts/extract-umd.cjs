@@ -379,11 +379,11 @@ if (i18nInfo.antdLocaleImports.length) console.log(`[extract-umd] antd locale �
 if (i18nInfo.antdLocaleFiles.length) console.log(`[extract-umd] 自写 antd locale 文件(dayjs 注册): ${i18nInfo.antdLocaleFiles.join(', ')}`);
 if (i18nInfo.businessLocaleFiles.length) console.log(`[extract-umd] 业务语言包文件: ${i18nInfo.businessLocaleFiles.length} 个`);
 
-// ========== 4.6 扫描 <Icon src> / <IconPlus name variant> 调用点（供步骤 5 迁移计划 P 类注入 + 步骤 7 双模块转换预定位：lucide→@/shared/Icon、IconPlus→@/shared/SvgIcon） ==========
+// ========== 4.6 扫描 <Icon src> / <IconPlus name variant> 调用点（供步骤 5 迁移计划 P 类注入 + 步骤 7 统一转 @/shared/Icon <Icon> 预定位） ==========
 // ict-coder 新图标产物分两类（<Icon\b 与 <IconPlus\b 天然不交叠——\b 词界隔开 Icon / IconPlus）：
 //   - lucide <Icon src="./public/uploads/icons/x.svg"> —— 本地 SVG 路径，CSS-mask，不联网 → iconCallSites（读 src）
 //   - icon-plus <IconPlus name="ic_<domain>_<rest>" variant color size> —— 图标名（ic_ 标识符），经 getIconInfo 接口取模板 SVG → iconPlusCallSites（读 name + variant/color/size）
-// 两类均记 tagText + interactiveProps（含值签名），供步骤 7 按 keyDiffs 双模块改写（lucide→<Icon src=path>、IconPlus→<SvgIcon src=name type=variant>）、逐 prop 搬迁交互能力。
+// 两类均记 tagText + interactiveProps（含值签名），供步骤 7 按 keyDiffs 统一改写为 <Icon src=.../>（路径→CSS-mask / 名→烘焙管线，单组件分流）、逐 prop 搬迁交互能力。
 
 // 交互 props 名清单（命即记进 *.interactiveProps，供下游 check 精确配对核对）
 const INTERACTIVE_PROP_RE = /\b(onClick|onDoubleClick|onMouseDown|onMouseUp|onMouseEnter|onMouseLeave|onMouseMove|onMouseOver|onMouseOut|onKeyDown|onKeyPress|onKeyUp|onFocus|onBlur|onTouchStart|onTouchEnd|onTouchMove|onPress|title|aria-[A-Za-z-]+|role|tabIndex|style|className|class|id|data-[A-Za-z-]+)\b/;
@@ -482,7 +482,7 @@ function scanIconCallSites() {
 
 function scanIconPlusCallSites() {
   // icon-plus：<IconPlus name="ic_public_files" variant="filled" color size onClick/> —— 读 name（ic_ 标识符）
-  // 额外提取 variant/color/size（转换输入：variant→<SvgIcon type>、color/size 透传），写入 site
+  // 额外提取 variant/color/size（转换输入：variant→<Icon type>、color/size 透传），写入 site
   const sites = scanIconTagCallSites('IconPlus', 'name');
   for (const site of sites) {
     const extra = extractIconPlusExtraProps(site.tagText);

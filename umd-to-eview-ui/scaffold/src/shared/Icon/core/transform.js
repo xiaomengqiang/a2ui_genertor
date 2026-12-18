@@ -144,12 +144,13 @@ function cleanupPrivateAttrs(root) {
   walk(root);
 }
 
-/** 普通SVG（无 rule-config）兜底：把可见 fill/stroke 替换为主色 */
+/** 普通SVG（无 rule-config）兜底：把可见 fill/stroke 替换为主色（含 currentColor——
+ *  lucide 平 SVG 用 stroke="currentColor"，此处一并替换为解析色，使 string 位 useIcon 烘色后不渲染成黑色）。 */
 function fallbackRecolor(root, colors) {
   const primary = colors[0];
   const secondary = colors[1];
   const isIgnored = (v) =>
-    /^(none|transparent|inherit|currentcolor)$/i.test(v) ||
+    /^(none|transparent|inherit)$/i.test(v) ||
     /^url\(/i.test(v);
   const walk = (el) => {
     if (el instanceof SVGUseElement) return;
