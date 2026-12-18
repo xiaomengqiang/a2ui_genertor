@@ -64,7 +64,7 @@ node scripts/init.mjs --artifact-folder "{artifact-folder}" --dir-name "{dir-nam
 
 Read and follow `references/component/{Name}.md` before using any antd component — the spec overrides general API knowledge.
 
-Beyond antd, the skill ships built-in components: `<Icon>` (local SVG icons, default), `<IconPlus>` (icon+ online icons, user-requested only), `<Chart>` (HUICharts wrapper), `<IpInput>` (IP / IPv6 / MAC segmented input) — read their corresponding `references/component/{Name}.md` before use.
+Beyond antd, the skill ships built-in components: `<Icon>` (local SVG icons, default), `<IconPlus>` (icon+ online icons, user-requested only), `<Chart>` (native ECharts 6.1.0 SVG renderer consuming complete ICT-compliant `option`), `<IpInput>` (IP / IPv6 / MAC segmented input) — read their corresponding `references/component/{Name}.md` before use (for `<Chart>`, read ONLY `references/component/Chart.md`).
 
 Forms are the exception: antd `Form`/`Form.Item` is banned. Before writing any form (a `<form>` element or any multi-field input area), read `references/component/Form.md` for the H5 skeleton, label/asterisk/error-text rules, and the validation pattern.
 
@@ -80,7 +80,7 @@ import { IntlProvider, FormattedMessage, useIntl } from "react-intl"; // → Rea
 import zhCN from "./public/shared/antd-zh.js";        // antd zh-CN locale (dayjs zh-cn + antd zhCN)
 import { Icon } from "./public/shared/icon.jsx";      // Local SVG icon component (default)
 import { IconPlus } from "./public/shared/icon-plus.jsx"; // icon+ online icons (user-requested only)
-import Chart from "./public/shared/chart.jsx";         // HUICharts React wrapper
+import Chart from "./public/shared/echarts-box.jsx";   // Native ECharts 6.1.0 SVG renderer
 import IpInput from "./public/shared/ip-input.jsx";    // IP / IPv6 / MAC segmented input
 import { AppProvider, useApp } from "./src/context.jsx"; // relative imports for own modules
 import DeviceTable from "./src/views/device-table/index.jsx"; // component import (optional)
@@ -104,16 +104,16 @@ Read **[references/component/Icon.md](references/component/Icon.md)** — use `<
 
 ### Charts
 
-Use `<Chart>` (`import Chart from "./public/shared/chart.jsx"`) — React wrapper over HUICharts (echarts-based). Props and sizing patterns see **[references/component/Chart.md](references/component/Chart.md)**; per-type option rules see `references/component/{ChartName}.md` (BarChart / LineChart / PieChart / GaugeChart / HillChart / JadeJueChart / ProcessChart).
+Use `<Chart>` (`import Chart from "./public/shared/echarts-box.jsx"`) — renders complete ECharts **6.1.0** `option` objects via native ECharts (SVG). All three chart paths share one unified `{ "type", "option" }` schema in `scripts/charts/cli.mjs`: `"type": "case"` (with `"caseId"` for archived cases like `bar-bidirectional-stack`, `line-event-markarea`), 6 core ICT spec types (`BarChart` / `LineChart` / `PieChart` / `RadarChart` / `GaugeChart` / `ProcessChart`), and `"type": "custom"` for any non-spec ECharts type (`scatter` / `heatmap` / `sankey` / `treemap` / `funnel` / etc.).
 
-```jsx
-<Chart name="BarChart" option={{ data: [...] }} style={{ height: 300 }} />
-```
+**Single entry point (MANDATORY):** Read ONLY [references/component/Chart.md](references/component/Chart.md) before creating any chart — it contains the full workflow, archived case catalog (`scripts/charts/cases/`), native ECharts `option` schemas, CLI commands, and sizing/stability rules. Do NOT read `scripts/charts/` source files upfront.
 
-- All charts come with legend, units, and axis — do not generate these UI elements, just pass data via `option`.
-- Charts fill their container (100% × 100%) — **the parent must have an explicit height** (fixed px card or flex-fill area), or set `style={{ height }}` directly.
-- Dark mode is automatic (hdesign-light/hdesign-dark themes switch with `.dark`).
-- **Card stability (CRITICAL)** — elastic chart layouts without a definite height in the chain (height purely from stretch allocation) MUST cut both feedback channels: column flex container `flex: 1 1 0` (never `1 1 auto`) + `min-height: 0` / fixed rem / `overflow: hidden` (never the default `auto`); chart wrapper `flex: 1` + `minHeight: 0` (or fixed rem), `minWidth: 0`. Rules: [references/component/Chart.md](references/component/Chart.md) § Stability
+**Quick summary (see [references/component/Chart.md](references/component/Chart.md) for full details):**
+1. **Check archived cases first** (`scripts/charts/cases/barChart/` & `lineChart/`): if a case matches your scenario, set `"type": "case"` + `"caseId": "<id>"` and only override business data in native ECharts `option` format.
+2. **Always use native ECharts `option` format** (`xAxis: { data: [...] }`, `yAxis: { name: "..." }`, `radar: { indicator: [...] }`, `series: [{ data: [...] }]`) — never invent non-native keys like `xAxisData` or `yAxisName`.
+3. **Compile offline via Node CLI**: run `node scripts/charts/cli.mjs --batch ./charts-input.json --out ./src/charts/options.js` (0 warnings required) to emit `light` / `dark` `option`s to disk, then combine dynamic state/events in page JS and pass only the final `option` to `<Chart option={...} />`.
+4. **Verify**: `verify-build.mjs --dir` verifies the bundle and renders every chart in headless Chrome/Edge in both light and dark modes (`verify-build.mjs --spec` runs offline spec/case self-checks).
+5. **Container sizing & stability (CRITICAL)**: every `<Chart>` must have an explicit computable height; never place a fixed-height `<Chart>` directly inside a `flex-direction: column` container (`flex-shrink: 1` crushes it); generic card bodies use `flex: 1 1 auto`; elastic stretch wrappers must cut feedback with `flex: 1 1 0; min-height: 0; overflow: hidden`. Full rules in [references/component/Chart.md](references/component/Chart.md) § 6.
 
 ### Internationalization
 
@@ -207,7 +207,7 @@ When modifying an existing page, **do NOT regenerate from scratch or edit `index
 - No page-level antd override CSS — see Styling rule 4
 - No antd darkAlgorithm or React-state theme switching — see Styling rule 3
 - No inventing antd component props — use standard Ant Design 5.29.3 API; every component must follow `references/component/{Name}.md` specs
-- No stretch-only elastic chart layout without the height-feedback loop cuts — see [references/component/Chart.md](references/component/Chart.md) § Stability
+- No stretch-only elastic chart layout without the height-feedback loop cuts — see [references/component/Chart.md](references/component/Chart.md) § 6
 - Fallback applies ONLY to a banned prop/pattern/component whose feature is genuinely needed: implement it with native HTML + CSS — never invent antd props, never add libraries; components that are NOT banned must follow their spec usage (including REQUIRED explicit props) — do not hand-roll around friction
 
 ---
@@ -227,4 +227,4 @@ When modifying an existing page, **do NOT regenerate from scratch or edit `index
 - **[references/design_system.md](references/design_system.md)** — Design tokens (with usage notes), elevation, layout, brand quality
 - **[references/component/](references/component/)** — Component design specs (usage rules, Don'ts). Read on demand; API follows Ant Design 5
 - **[references/component/Icon.md](references/component/Icon.md)** — Icon (local SVG) + IconPlus (icon+ online) usage, props, antd integration
-- **[references/component/Chart.md](references/component/Chart.md)** — Chart component (chart types, props, sizing patterns, per-type option rules)
+- **[references/component/Chart.md](references/component/Chart.md)** — Unified chart entry point: workflow, archived cases, native ECharts 6.1.0 option schemas, CLI, and sizing rules (read ONLY this when creating charts)

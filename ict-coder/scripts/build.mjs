@@ -637,9 +637,8 @@ const html = `<!DOCTYPE html>
 <script src="./public/library/dayjs.min.js"></script>
 <!-- 2. UI Components (local UMD, antd 内置图标随包携带) -->
 <script src="./public/library/antd.min.js"></script>
-<!-- 3. Charts (local UMD, echarts → hui-charts 全局 HUICharts) -->
+<!-- 3. Charts (local UMD, ECharts 6.1.0) -->
 <script src="./public/library/echarts.min.js"></script>
-<script src="./public/library/hui-charts.umd.js"></script>
 <!-- 4. react-intl (offline, exposes ReactIntl) -->
 <script src="./public/library/react-intl.umd.js"></script>
 <!-- 5. Babel Transpiler (local) -->

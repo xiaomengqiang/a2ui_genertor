@@ -72,7 +72,6 @@ const REQUIRED = [
   "library/antd.min.js",
   "library/dayjs.min.js",
   "library/echarts.min.js",
-  "library/hui-charts.umd.js",
   "library/babel.min.js",
   "library/react-intl.umd.js",
   "style/base.css",
@@ -81,6 +80,7 @@ const REQUIRED = [
   "style/dark.css",
   "style/ant.css",
   "shared/icon.jsx",
+  "shared/echarts-box.jsx",
   "shared/antd-zh.js",
 ];
 for (const p of REQUIRED) {
@@ -144,11 +144,22 @@ const STARTER_CONTEXT = `import { useState, useEffect, createContext, useContext
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(() =>
+    document.documentElement.classList.contains("dark")
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
+
+  // 反向监听外部对 <html class="dark"> 的切换，保持 useApp().isDark 同步
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setIsDark(root.classList.contains("dark"));
+    const mo = new MutationObserver(sync);
+    mo.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => mo.disconnect();
+  }, []);
 
   const value = {
     isDark,
