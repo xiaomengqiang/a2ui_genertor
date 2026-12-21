@@ -372,7 +372,11 @@ export function getGaugeAxisStrongSpec(t) {
       color: t.colorTextName,
       fontSize: t.subtextFontSize,
     },
+    title: {
+      color: t.colorCenterName,
+    },
     detail: {
+      color: t.colorCenterValue,
       rich: {
         value: {
           color: t.colorCenterValue,
