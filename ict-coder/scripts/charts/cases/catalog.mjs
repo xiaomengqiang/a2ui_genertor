@@ -5,8 +5,8 @@
  *   - ./barChart/   柱状图类专项案例
  *   - ./lineChart/  折线图类专项案例
  *
- * 大模型创建图表前先查阅 references/component/Chart.md 中的案例总表；
- * 命中适用场景则直接复用案例，并按原生 ECharts option 格式只覆盖业务数据字段。
+ * 本文件为归档案例库的单一数据源；大模型创建图表前可直接读取本文件（或运行 cli.mjs --list-cases）检索适用场景，
+ * 命中后以 type: "case" + caseId 复用案例，并按原生 ECharts option 格式只覆盖 dataFields 对应的业务字段。
  */
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
