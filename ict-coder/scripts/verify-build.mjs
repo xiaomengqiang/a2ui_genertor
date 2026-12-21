@@ -271,7 +271,7 @@ const name = typeof type === "function" ? (type.name || "(anonymous)") : String(
 console.log(`PASS  ReactDOM.createRoot().render() called once with <${name}/>`);
 
 // --- ② 图表真实浏览器检查（委托给 scripts/charts/verify.mjs） ---
-if (html.includes("public/shared/echarts-box.jsx =====")) {
+if (html.includes("public/shared/chart.jsx =====") || html.includes("public/shared/echarts-box.jsx =====")) {
   await runBrowserChartCheck(ROOT);
 }
 
