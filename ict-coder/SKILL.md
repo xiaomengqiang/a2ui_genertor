@@ -81,7 +81,7 @@ import { IntlProvider, FormattedMessage, useIntl } from "react-intl"; // → Rea
 import zhCN from "./public/shared/antd-zh.js";        // antd zh-CN locale (dayjs zh-cn + antd zhCN)
 import { Icon } from "./public/shared/icon.jsx";      // Local SVG icon component (default)
 import { IconPlus } from "./public/shared/icon-plus.jsx"; // icon+ online icons (user-requested only)
-import Chart from "./public/shared/echarts-box.jsx";   // Native ECharts 6.1.0 SVG renderer
+import Chart from "./public/shared/chart.jsx";         // Native ECharts 6.1.0 SVG renderer
 import IpInput from "./public/shared/ip-input.jsx";    // IP / IPv6 / MAC segmented input
 import { AppProvider, useApp } from "./src/context.jsx"; // relative imports for own modules
 import DeviceTable from "./src/views/device-table/index.jsx"; // component import (optional)
@@ -107,8 +107,8 @@ Read **[references/component/Icon.md](references/component/Icon.md)** — use `<
 
 Read **[references/component/Chart.md](references/component/Chart.md)** before creating any chart (single entry point; do NOT read `scripts/charts/` engine source files upfront).
 
-- **Component & schema**: render via `<Chart>` (`./public/shared/echarts-box.jsx`, ECharts 6.1.0 SVG); always author inputs in native ECharts `option` format across the three paths (`case` via `scripts/charts/cases/catalog.mjs`, 6 core ICT types, or `custom`).
-- **Offline compile**: run `scripts/charts/cli.mjs --batch` into `{SCAFFOLD_DIR}/src/charts/options.js` (0 warnings required; never write into the skill directory), then combine dynamic state/events in page JS.
+- **Component & schema**: render via `<Chart>` (`./public/shared/chart.jsx`, ECharts 6.1.0 SVG); always author inputs in native ECharts `option` format across the three paths (`case` via `scripts/charts/cases/catalog.mjs`, 6 core ICT types, or `custom`).
+- **Offline compile**: run `node "{skill-dir}/scripts/charts/cli.mjs" --batch` (where `{skill-dir}` is the `ict-coder` skill directory) into `{SCAFFOLD_DIR}/src/charts/options.js` (0 warnings required; never write into the skill directory), then combine dynamic state/events in page JS.
 - **Sizing & verify**: give every `<Chart>` an explicit computable height with anti-crush/loop-cut rules (`Chart.md` § 5); `verify-build.mjs --dir` validates chart rendering automatically.
 
 ### Internationalization

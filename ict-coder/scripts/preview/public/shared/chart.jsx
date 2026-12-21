@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState, forwardRef, useImperativeHandle } from "react";
 
-// EchartsBox — 纯 ECharts (SVG) 渲染组件，只接收最终的 ECharts option 对象（或 cli.mjs 产出的 { light, dark } 对象）。
+// Chart — 纯 ECharts (SVG) 渲染组件，只接收最终的 ECharts option 对象（或 cli.mjs 产出的 { light, dark } 对象）。
 // 所有规范套用、校验、动态数据与事件样式组装均由大模型调用 scripts/charts/cli.mjs
 // 或页面自身的 JS 逻辑完成后，将最终 option 传给本组件渲染：
 //

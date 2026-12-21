@@ -80,7 +80,7 @@ const REQUIRED = [
   "style/dark.css",
   "style/ant.css",
   "shared/icon.jsx",
-  "shared/echarts-box.jsx",
+  "shared/chart.jsx",
   "shared/antd-zh.js",
 ];
 for (const p of REQUIRED) {
