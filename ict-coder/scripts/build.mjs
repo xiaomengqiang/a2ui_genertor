@@ -385,7 +385,7 @@ const CODE_BANNED = [
   { re: /<Step\b/, msg: "<Step> 子元素 JSX 形态（步骤数据一律 items 数组提供）" },
   { re: /\btype\s*:\s*["'](?:group|divider)["']/, msg: "Menu items 内嵌 type: group/divider 分组项（拍平为一级菜单）" },
   { re: /\bokType\s*=\s*["'](?:link|dashed|ghost|text)["']/, msg: "Modal okType link/dashed/ghost/text（主按钮保持默认 primary）" },
-  { re: /\bcharacter\s*=\s*\{\s*\(/, msg: "Rate 函数式 character（不支持自定义图标渲染）" },
+  { re: /\bcharacter\s*=\s*(?=[{"'])/, msg: "Rate character（不支持自定义图标渲染，节点/字符串/函数式任一形态均禁）" },
   { re: /\bplaceholder\s*=\s*\{\[/, msg: "placeholder 数组形态（RangePicker 不设数组起止 placeholder）" },
   { re: /\barrow\s*=\s*\{\{[^}]*\bpointAtCenter\b/, msg: "arrow={{ pointAtCenter }}（箭头用默认行为）" },
   { re: /\bclassNames\s*=\s*\{\{/, msg: "antd classNames 分区样式 prop（样式统一走 public/style/ant.css）" },
