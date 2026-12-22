@@ -2,7 +2,7 @@
  * 折线图 LineChart —— 强规范 + 弱规范默认值
  */
 
-import { getCommonStrongSpec, getConditionalStrongSpec, getRectAxisStrongSpec, applyTooltipFormatter, applyYAxisNameToTitle } from '../core/common.js';
+import { getCommonStrongSpec, getConditionalStrongSpec, getRectAxisStrongSpec, applyTooltipFormatter, applyYAxisNameToTitle } from '../core/common.mjs';
 
 /**
  * 获取折线图强规范

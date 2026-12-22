@@ -20,7 +20,7 @@
  * 轴全部隐藏：yAxis 类目（inverse）、xAxis 数值（max dataMax），grid containLabel false。
  */
 
-import { getCommonStrongSpec, getConditionalStrongSpec } from '../core/common.js';
+import { getCommonStrongSpec, getConditionalStrongSpec } from '../core/common.mjs';
 
 /** 状态键 → 语义色 token（组件库 getThemeStateColorGroup） */
 function stateColorOf(state, t) {

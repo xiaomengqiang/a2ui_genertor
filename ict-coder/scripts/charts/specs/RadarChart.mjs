@@ -7,7 +7,7 @@
  * - 每个 data 项注入 emphasis.itemStyle.borderColor（按数据序从色板轮取，hover 圆点描边）
  */
 
-import { getCommonStrongSpec, getConditionalStrongSpec, getRadarStrongSpec } from '../core/common.js';
+import { getCommonStrongSpec, getConditionalStrongSpec, getRadarStrongSpec } from '../core/common.mjs';
 
 /**
  * 获取雷达图强规范

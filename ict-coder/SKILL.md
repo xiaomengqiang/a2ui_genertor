@@ -50,7 +50,6 @@ node scripts/init.mjs --artifact-folder "{artifact-folder}" --dir-name "{dir-nam
 > src/utils/             pure function utilities (formatNumber, debounce, etc.)
 > src/hooks/             custom React hooks (useDebounce, useTableData, etc.)
 > src/constants/         enums and config constants (STATUS_MAP, PAGE_SIZE, etc.)
-> src/charts/            cli.mjs compiled chart option modules (options.js)
 > src/styles/            cross-view shared CSS (utility classes, keyframes; not antd overrides)
 > app.jsx                Layer 5 layout skeleton (Provider + root container assembly)
 > ```
@@ -107,8 +106,8 @@ Read **[references/component/Icon.md](references/component/Icon.md)** — use `<
 
 Read **[references/component/Chart.md](references/component/Chart.md)** before creating any chart (single entry point; do NOT read `scripts/charts/` engine source files upfront).
 
-- **Component & schema**: render via `<Chart>` (`./public/shared/chart.jsx`, ECharts 6.1.0 SVG); always author inputs in native ECharts `option` format across the three paths (`case` via `scripts/charts/cases/catalog.mjs`, 6 core ICT types, or `custom`).
-- **Offline compile**: run `node "{skill-dir}/scripts/charts/cli.mjs" --batch` (where `{skill-dir}` is the `ict-coder` skill directory) into `{SCAFFOLD_DIR}/src/charts/options.js` (0 warnings required; never write into the skill directory), then combine dynamic state/events in page JS.
+- **Component & schema**: render via `<Chart>` (`./public/shared/chart.jsx`, ECharts 6.1.0 SVG); always author inputs in native ECharts `option` format across the three paths (`case` via `scripts/charts/cases/catalog.mjs`, built-in ICT standard chart specs under `scripts/charts/specs/`, or `custom`).
+- **Offline compile**: write temp ESM input (named by business, e.g. `<business>-chart.mjs`, supports functions like `formatter`) under `{skill-dir}/scripts/charts/.tmp/` and run `node "{skill-dir}/scripts/charts/cli.mjs"` (0 warnings required; `.tmp/` input is auto-removed on success; never write output into `{skill-dir}`); colocate each chart's compiled file alongside the view that uses it (e.g. `src/views/{view}/sales-trend-chart.js`), and use `--batch` (with per-entry `out` or a shared `--out`) on multi-chart pages.
 - **Sizing & verify**: give every `<Chart>` an explicit computable height with anti-crush/loop-cut rules (`Chart.md` § 5); `verify-build.mjs --dir` validates chart rendering automatically.
 
 ### Internationalization

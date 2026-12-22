@@ -2,7 +2,7 @@
  * 饼图 PieChart —— 强规范 + 弱规范默认值
  */
 
-import { getCommonStrongSpec, getConditionalStrongSpec, applyTooltipFormatter } from '../core/common.js';
+import { getCommonStrongSpec, getConditionalStrongSpec, applyTooltipFormatter } from '../core/common.mjs';
 
 /**
  * 获取饼图强规范

@@ -2,7 +2,7 @@
  * 柱状图 BarChart —— 强规范 + 弱规范默认值
  */
 
-import { getCommonStrongSpec, getConditionalStrongSpec, getRectAxisStrongSpec, applyTooltipFormatter, applyYAxisNameToTitle } from '../core/common.js';
+import { getCommonStrongSpec, getConditionalStrongSpec, getRectAxisStrongSpec, applyTooltipFormatter, applyYAxisNameToTitle } from '../core/common.mjs';
 
 /**
  * 获取柱状图强规范

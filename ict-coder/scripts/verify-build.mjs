@@ -6,7 +6,7 @@
 //    用 Babel 按浏览器方式编译,在带 DOM stub 的沙箱中执行,断言 ReactDOM.createRoot(...).render(<App/>) 恰好执行一次。
 // ② 图表真实浏览器检查(页面用到 <Chart> 时内置执行):实际渲染每个图表(浅色+深色),
 //    告警 / 图表报错 → FAIL;找不到浏览器 → NOTE 跳过。
-// ③ 离线规范与案例库自检(--spec):验证 6 大标准图型、custom 通道与全部归档案例。
+// ③ 离线规范与案例库自检(--spec):验证内置标准图型、custom 通道与全部归档案例。
 //
 // Usage:  node verify-build.mjs --dir "<scaffold path>"  |  node verify-build.mjs --spec
 

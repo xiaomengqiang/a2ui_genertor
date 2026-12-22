@@ -9,7 +9,7 @@
  * - 数据为 0 时进度条 roundCap 关闭（避免 0 值出现圆点）
  */
 
-import { getCommonStrongSpec, getConditionalStrongSpec, getGaugeAxisStrongSpec, applyTooltipFormatter } from '../core/common.js';
+import { getCommonStrongSpec, getConditionalStrongSpec, getGaugeAxisStrongSpec, applyTooltipFormatter } from '../core/common.mjs';
 
 /**
  * 按仪表盘直径计算中心文本尺寸（复刻 handleSize）

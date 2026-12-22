@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // charts/verify.mjs — 图表专属验证模块（支持独立 CLI 执行，也供 scripts/verify-build.mjs 按需调用）
 //
-// ① --spec：离线规范与归档案例自检（6 大标准图型 + custom 通道 + 全部归档案例）
+// ① --spec：离线规范与归档案例自检（内置标准图型 + custom 通道 + 全部归档案例）
 // ② --dir <scaffold path>：真实浏览器图表渲染检查（浅色 + 深色、0×0 检测、环宽 16px、中心标题居中）
 //
 // Usage:
@@ -55,12 +55,20 @@ export async function runSpecCheck() {
 
   for (const theme of ["light", "dark"]) {
     const customRes = await applyCustomTheme(
-      { xAxis: { type: "value" }, yAxis: { type: "value" }, series: [{ type: "scatter", data: [[10, 20], [30, 45]] }] },
+      { xAxis: { type: "value", name: "投入（万）" }, yAxis: { type: "value", name: "产出（万）" }, series: [{ type: "scatter", data: [[10, 20], [30, 45]] }] },
       theme
     );
-    if (!customRes.option?.color?.length) {
+    if (!customRes.option?.color?.length || customRes.warnings.length || customRes.option?.title?.text !== "产出（万）") {
       failCount++;
-      console.error(`FAIL  Custom scatter [${theme}] missing palette`);
+      console.error(`FAIL  Custom scatter [${theme}] palette/title/warnings check failed: warnings=${JSON.stringify(customRes.warnings)}`);
+    }
+    const missingYNameRes = await applyCustomTheme(
+      { xAxis: { type: "value" }, yAxis: { type: "value" }, series: [{ type: "scatter", data: [[10, 20]] }] },
+      theme
+    );
+    if (!missingYNameRes.warnings.length) {
+      failCount++;
+      console.error(`FAIL  Custom scatter [${theme}] missing yAxis.name did not trigger warning`);
     }
   }
   console.log("PASS  Custom non-spec channel (light + dark)");

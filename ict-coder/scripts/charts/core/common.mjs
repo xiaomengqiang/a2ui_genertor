@@ -6,7 +6,7 @@
  * - 条件强规范：legend、dataZoom、visualMap、toolbox、title —— 仅当 option 中已存在时才覆盖样式
  */
 
-import { tooltipFormatter } from './tooltip.js';
+import { tooltipFormatter } from './tooltip.mjs';
 
 // trigger 为 item 的图表类型（其余为 axis）
 const ITEM_TRIGGER_CHARTS = [

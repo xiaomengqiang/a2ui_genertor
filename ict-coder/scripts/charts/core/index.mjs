@@ -12,13 +12,13 @@
  * - 弱规范：仅当 LLM 未生成对应字段时才填入默认值
  */
 
-import { getToken } from './theme.js';
-import { getStrongSpec as getBarStrong, getWeakSpec as getBarWeak, postProcess as postProcessBar } from '../specs/BarChart.js';
-import { getStrongSpec as getLineStrong, getWeakSpec as getLineWeak, postProcess as postProcessLine } from '../specs/LineChart.js';
-import { getStrongSpec as getPieStrong, getWeakSpec as getPieWeak, postProcess as postProcessPie } from '../specs/PieChart.js';
-import { getStrongSpec as getRadarStrong, getWeakSpec as getRadarWeak, postProcess as postProcessRadar } from '../specs/RadarChart.js';
-import { getStrongSpec as getGaugeStrong, getWeakSpec as getGaugeWeak, postProcess as postProcessGauge } from '../specs/GaugeChart.js';
-import { getStrongSpec as getProcessStrong, getWeakSpec as getProcessWeak, postProcess as postProcessProcess } from '../specs/ProcessChart.js';
+import { getToken } from './theme.mjs';
+import { getStrongSpec as getBarStrong, getWeakSpec as getBarWeak, postProcess as postProcessBar } from '../specs/BarChart.mjs';
+import { getStrongSpec as getLineStrong, getWeakSpec as getLineWeak, postProcess as postProcessLine } from '../specs/LineChart.mjs';
+import { getStrongSpec as getPieStrong, getWeakSpec as getPieWeak, postProcess as postProcessPie } from '../specs/PieChart.mjs';
+import { getStrongSpec as getRadarStrong, getWeakSpec as getRadarWeak, postProcess as postProcessRadar } from '../specs/RadarChart.mjs';
+import { getStrongSpec as getGaugeStrong, getWeakSpec as getGaugeWeak, postProcess as postProcessGauge } from '../specs/GaugeChart.mjs';
+import { getStrongSpec as getProcessStrong, getWeakSpec as getProcessWeak, postProcess as postProcessProcess } from '../specs/ProcessChart.mjs';
 
 const CHART_MAP = {
   BarChart: { getStrong: getBarStrong, getWeak: getBarWeak, postProcess: postProcessBar },

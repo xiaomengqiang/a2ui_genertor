@@ -5,9 +5,9 @@
  * 既可作为 CLI 直接运行（--batch / --case / --type / --mode custom / --list-cases），
  * 也可被 verify-build.mjs 等脚本 import 使用（applyDataOnly / applyAndReport / applyCustomTheme / lint / listChartTypes / serializeOption）。
  */
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFile, writeFile, mkdir, rm, readdir } from 'node:fs/promises';
+import { dirname, resolve, extname, basename, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CHART_EXAMPLES, getChartExample } from './cases/catalog.mjs';
 
 /**
@@ -19,11 +19,11 @@ import { CHART_EXAMPLES, getChartExample } from './cases/catalog.mjs';
  *      返回完整 ECharts option 与 warnings。
  *   2. applyAndReport / apply：完整 option 校对——LLM 生成完整/自定义 option 后套用 ICT 强弱规范。
  *   3. lint：只审查不修改。
- * 支持全部 6 类图型：BarChart / LineChart / PieChart / RadarChart / GaugeChart / ProcessChart。
+ * 支持 `scripts/charts/specs/` 下注册的全部内置标准图型（动态可扩展）。
  */
-import coreBundle from './core/index.js';
-import { getToken } from './core/theme.js';
-import { getRectAxisStrongSpec, applyYAxisNameToTitle } from './core/common.js';
+import coreBundle from './core/index.mjs';
+import { getToken } from './core/theme.mjs';
+import { getRectAxisStrongSpec, applyYAxisNameToTitle } from './core/common.mjs';
 
 const bundleCache = coreBundle;
 const ALL_CHART_TYPES = bundleCache.CHART_TYPES.slice();
@@ -352,7 +352,7 @@ export async function applyDataOnly(contract, chartType, theme = 'light', option
 }
 
 /**
- * 独立自定义 ECharts option 通道（非 6 大内置规范图表，如 scatter / pictorialBar / heatmap / sankey 等）
+ * 独立自定义 ECharts option 通道（非内置标准规范图表，如 scatter / pictorialBar / heatmap / sankey 等）
  * 不强制归类为 BarChart/LineChart/PieChart，仅按浅/深色主题补齐 ICT 色板、坐标轴字色与 .ict-tt-* tooltip 样式。
  */
 export async function applyCustomTheme(rawOption, theme = 'light', options = {}) {
@@ -412,13 +412,31 @@ export async function applyCustomTheme(rawOption, theme = 'light', options = {})
     axis.nameTextStyle = { ...spec.nameTextStyle, ...(axis.nameTextStyle || {}) };
     if (axis.nameGap === undefined) axis.nameGap = spec.nameGap;
   };
+  const hasCartesian = Boolean(target.xAxis || target.yAxis);
+  if (hasCartesian && !target.grid) {
+    target.grid = { top: 32, right: 16, bottom: 8, left: 2, containLabel: true };
+  }
   for (const key of ['xAxis', 'yAxis']) {
     if (Array.isArray(target[key])) target[key].forEach((a) => patchAxis(a, key));
     else if (isPlainObject(target[key])) patchAxis(target[key], key);
   }
+
+  const warnings = [];
+  const y0 = Array.isArray(target.yAxis) ? target.yAxis[0] : target.yAxis;
+  const x0 = Array.isArray(target.xAxis) ? target.xAxis[0] : target.xAxis;
+  const hasTitleText = isPlainObject(target.title) && typeof target.title.text === 'string' && target.title.text.trim().length > 0;
+  if (isPlainObject(y0) && y0.show !== false && !hasTitleText) {
+    const isHorizontal = y0.type === 'category';
+    const hasYName = typeof y0.name === 'string' && y0.name.trim().length > 0;
+    const hasXName = isPlainObject(x0) && typeof x0.name === 'string' && x0.name.trim().length > 0;
+    if (!hasYName && !(isHorizontal && hasXName)) {
+      warnings.push('自定义含 yAxis 图表缺少 yAxis.name：请为 yAxis 补充指标名称或单位（如 "万元"、"ms"），引擎会自动转化为标准左上角标题');
+    }
+  }
+
   applyYAxisNameToTitle(target);
 
-  return { option: target, warnings: [] };
+  return { option: target, warnings };
 }
 
 /* ============================ 契约键名纠错 ============================ */
@@ -503,7 +521,7 @@ function validateContract(option, chartType) {
     if (Array.isArray(catData)) {
       seriesList.forEach((s, i) => {
         if (s && Array.isArray(s.data) && s.data.length !== catData.length) {
-          warnings.push(`series[${i}].data 长度（${s.data.length}）与类目轴数据长度（${catData.length}）不一致，请对齐 series.data 与 xAxisData`);
+          warnings.push(`series[${i}].data 长度（${s.data.length}）与类目轴数据长度（${catData.length}）不一致，请对齐 series.data 与类目轴 data`);
         }
       });
     }
@@ -855,7 +873,15 @@ export function serializeOption(option, indent = 0, ctx = null) {
       ctx.usedSharedFormatter = true;
       return ctx.sharedFormatterName;
     }
-    return `(${value.toString()})`;
+    const src = value.toString().trim();
+    // 对象方法简写（如 formatter(p) { ... } 或 async formatter(p) { ... }）需补全 function 关键字才能作为独立表达式求值
+    const isArrowOrFn = /^(?:async\s+)?function\b/.test(src)
+      || /^(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/.test(src);
+    if (isArrowOrFn) return `(${src})`;
+    const normalized = src.startsWith('async ')
+      ? `async function ${src.slice(6).trimStart()}`
+      : `function ${src}`;
+    return `(${normalized})`;
   }
   if (typeof value === 'string') return JSON.stringify(value);
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -897,30 +923,10 @@ export default {
 
 async function runCli() {
   /**
-   * cli.mjs — 供大模型在生成页面时直接调用的 ICT 图表规范 CLI（纯源码执行，无 UMD 依赖）
+   * cli.mjs — ICT 图表规范离线编译 CLI（纯源码执行，无 UMD 依赖）
    *
-   * 默认流程：大模型提供业务数据契约（也可附带自定义 ECharts 字段或完整 option），
-   * 由本脚本调用 scripts/charts 源码补全 ICT 规范并吐出完整、可序列化的 ECharts option（含 light / dark），
-   * 随后由页面 JS 与动态数据/交互事件组合后传给 <Chart option={...} />。
-   *
-   * 用法：
-   *   1) 单图生成（输出完整 JS option 字面量到 stdout 或 --out）：
-   *      node scripts/charts/cli.mjs --type BarChart --json '{"xAxisData":["A","B"],"series":[{"name":"销量","data":[10,20]}]}'
-   *      node scripts/charts/cli.mjs --type PieChart --input ./pie.json --theme both --size 480x280
-   *
-   *   2) 完整/自定义 option 校对（--mode full）：
-   *      node scripts/charts/cli.mjs --type BarChart --mode full --input ./custom-option.json
-   *
-   *   3) 仅审查不修改（--mode lint）：
-   *      node scripts/charts/cli.mjs --type BarChart --mode lint --input ./existing-option.json
-   *
-   *   4) 批量生成整页图表模块（推荐，一次命令生成所有图表的 light/dark option ES Module）：
-   *      node scripts/charts/cli.mjs --batch ./charts-input.json --out ./src/charts/options.js
-   *      charts-input.json 格式：
-   *        {
-   *          "storeSalesChart": { "type": "BarChart", "size": { "width": 1200, "height": 280 }, "contract": { ... } },
-   *          "targetGaugeChart": { "type": "GaugeChart", "mode": "data", "contract": { ... } }
-   *        }
+   * 支持单图（--type + --input）与批量（--batch），输入推荐使用 .mjs 模块（支持 formatter 等函数，兼容 .json），
+   * 中转文件放于 {skill-dir}/scripts/charts/.tmp/ 时，0 警告编译成功后自动清理。
    */
 
 
@@ -985,15 +991,24 @@ async function runCli() {
     };
   }
 
+  // 对依赖参考尺寸换算像素环宽/分级字号的图型提供内置默认尺寸
+  const DEFAULT_CHART_SIZES = {
+    PieChart: { width: 360, height: 240 },
+    GaugeChart: { width: 320, height: 260 },
+  };
+
   async function runSingle(payload, chartType, mode, theme, sizeOpt) {
     if (mode === 'lint') {
       const issues = await lint(payload, chartType, theme === 'dark' ? 'dark' : 'light');
       return { issues };
     }
+    const effectiveSize = (sizeOpt && (sizeOpt.width || sizeOpt.height))
+      ? sizeOpt
+      : (DEFAULT_CHART_SIZES[chartType] || {});
     const isCustom = chartType === 'custom';
     const runner = isCustom ? (p, _t, th, opt) => applyCustomTheme(p, th, opt) : (mode === 'full' ? applyAndReport : applyDataOnly);
     const runTheme = async (th) => {
-      const res = await runner(payload, chartType, th, sizeOpt);
+      const res = await runner(payload, chartType, th, effectiveSize);
       restoreUnitTitle(res.option, payload?.title, th);
       const rawWarnings = mode === 'full' ? (res.report?.warnings || []) : (res.warnings || []);
       const warnings = rawWarnings.filter((w) => !isRoutineBundleWarning(w));
@@ -1017,15 +1032,15 @@ async function runCli() {
   }
 
   if (hasFlag('--help') || hasFlag('-h') || args.length === 0) {
-    console.log(`ICT Chart Spec CLI — unified --type: ${listChartTypes().join(', ')}, <caseId>, custom`);
-    console.log('Cases : node scripts/charts/cli.mjs --list-cases');
-    console.log('Single: node scripts/charts/cli.mjs --type <ChartType|caseId|custom> [--json <json> | --input <file>] [--mode data|full|lint] [--theme light|dark|both] [--size WxH] [--out <file>]');
-    console.log('Batch : node scripts/charts/cli.mjs --batch <file.json> [--theme light|dark|both] [--out <module.js>]');
+    console.log(`ICT Chart Spec CLI — unified --type: case, ${listChartTypes().join(', ')}, custom`);
+    console.log('Cases : node "{skill-dir}/scripts/charts/cli.mjs" --list-cases');
+    console.log('Single: node "{skill-dir}/scripts/charts/cli.mjs" --type <case|ChartType|custom> [--case-id <id>] --input <file.js|.json> [--theme light|dark|both] [--out <file.js>]');
+    console.log('Batch : node "{skill-dir}/scripts/charts/cli.mjs" --batch <file.js|.json> [--theme light|dark|both] [--out <module.js>]');
     process.exit(0);
   }
 
   function mergeCaseOption(baseOption, overrideOption) {
-    const merged = structuredClone(baseOption);
+    const merged = clone(baseOption);
     if (!overrideOption || typeof overrideOption !== 'object') return merged;
 
     // 1) 原生 title 对象合并（保留案例原有单位标题布局）
@@ -1045,11 +1060,11 @@ async function runCli() {
     if (Array.isArray(overrideOption.series)) {
       const baseSeries = Array.isArray(merged.series) ? merged.series : [];
       merged.series = overrideOption.series.map((item, idx) => {
-        const tpl = structuredClone(baseSeries[idx] || baseSeries[baseSeries.length - 1] || {});
+        const tpl = clone(baseSeries[idx] || baseSeries[baseSeries.length - 1] || {});
         const mergedItem = { ...tpl, ...item };
         // 原生 series[i].markArea.data 合并：保留案例中的胶囊标签与背景样式，仅覆盖起止点与 name
         if (item && item.markArea && tpl.markArea && Array.isArray(tpl.markArea.data?.[0]) && Array.isArray(item.markArea.data?.[0])) {
-          const tplPair = structuredClone(tpl.markArea.data[0]);
+          const tplPair = clone(tpl.markArea.data[0]);
           const ovPair = item.markArea.data[0];
           if (ovPair[0] && tplPair[0]) {
             tplPair[0] = {
@@ -1091,7 +1106,7 @@ async function runCli() {
     // 统一三分支分派（全部由 type 驱动）：
     // 1) type === "case"（兼容旧写法：type 直接为 caseId）→ 案例模板复用 + 原生 option 覆盖
     // 2) type === "custom" → 非标图亮暗主题与轴类规范通道
-    // 3) type 为 6 大标准图型 → 规范引擎编译
+    // 3) type 为内置标准图型 → 规范引擎编译
     if (type === 'case') {
       if (!caseId) {
         console.error('FAIL  type "case" requires "caseId" (or --case-id). Run --list-cases to see available cases.');
@@ -1181,8 +1196,56 @@ async function runCli() {
   ecInstance.setOption({ title: { left, top } }, false);
 }`;
 
+  const __chartsDir = dirname(fileURLToPath(import.meta.url));
+  const __tmpDir = resolve(__chartsDir, '.tmp');
+
+  async function loadInputFile(filePath) {
+    const absPath = resolve(filePath);
+    const ext = extname(absPath).toLowerCase();
+    if (ext === '.js' || ext === '.mjs' || ext === '.cjs') {
+      const url = `${pathToFileURL(absPath).href}?t=${Date.now()}`;
+      const mod = await import(url);
+      return mod.default !== undefined ? mod.default : mod;
+    }
+    return parseJsonText(await readFile(absPath, 'utf8'));
+  }
+
+  async function cleanupTempInput(filePath, forceClean) {
+    if (!filePath) return;
+    const absPath = resolve(filePath);
+    const prefix = __tmpDir + sep;
+    const inTmp = process.platform === 'win32'
+      ? absPath.toLowerCase().startsWith(prefix.toLowerCase())
+      : absPath.startsWith(prefix);
+    if (!inTmp && !forceClean) return;
+    try {
+      await rm(absPath, { force: true });
+      if (inTmp) {
+        const rest = await readdir(__tmpDir);
+        if (rest.length === 0) await rm(__tmpDir, { recursive: true, force: true });
+      }
+    } catch { /* ignore cleanup errors */ }
+  }
+
+  function toExportIdent(outFilePath, explicitKey) {
+    if (explicitKey && /^[A-Za-z_$][\w$]*$/.test(explicitKey)) return explicitKey;
+    const stem = basename(outFilePath, extname(outFilePath));
+    const camel = stem
+      .replace(/[^A-Za-z0-9_$]+([A-Za-z0-9_$])/g, (_, ch) => ch.toUpperCase())
+      .replace(/[^A-Za-z0-9_$]/g, '');
+    if (!camel) return 'chartOption';
+    return /^[0-9]/.test(camel) ? `chart${camel}` : camel;
+  }
+
+  function formatStandaloneModule(serialized, helpers, exportIdent) {
+    const helperPrefix = helpers.length ? `${helpers.join('\n\n')}\n\n` : '';
+    return `${helperPrefix}const ${exportIdent} = ${serialized};\n\nexport default ${exportIdent};\n`;
+  }
+
+  const rmInput = hasFlag('--rm-input');
+
   if (batchPath) {
-    const raw = parseJsonText(await readFile(resolve(batchPath), 'utf8'));
+    const raw = await loadInputFile(batchPath);
     const entries = Array.isArray(raw)
       ? raw.map((item) => [item.key || item.name, item])
       : Object.entries(raw);
@@ -1195,6 +1258,7 @@ async function runCli() {
     const bodyLines = [];
     const serCtx = { sharedFormatterName: 'formatChartTooltip', usedSharedFormatter: false };
     let usedRingTitleSync = false;
+    let perEntryCount = 0;
     const allWarnings = [];
 
     for (const [key, cfg] of entries) {
@@ -1219,29 +1283,50 @@ async function runCli() {
       if (res.warnings?.length) {
         for (const w of res.warnings) allWarnings.push(`[${key}:${dispatched.chartType}] ${w}`);
       }
-      if (needsRingTitleSync(res.option)) usedRingTitleSync = true;
-      bodyLines.push(`export const ${key} = ${serializeOption(res.option, 0, serCtx)};`);
-      bodyLines.push('');
+
+      if (cfg.out) {
+        const entryCtx = { sharedFormatterName: 'formatChartTooltip', usedSharedFormatter: false };
+        const serialized = serializeOption(res.option, 0, entryCtx);
+        const helpers = [];
+        if (entryCtx.usedSharedFormatter) {
+          helpers.push(`export ${portableFormatterSource.replace(/^function\s+portableFormatter/, 'function formatChartTooltip')}`);
+        }
+        if (needsRingTitleSync(res.option)) {
+          helpers.push(RING_TITLE_HELPER_SOURCE);
+        }
+        const absEntryOut = resolve(cfg.out);
+        const exportIdent = toExportIdent(absEntryOut, key);
+        await mkdir(dirname(absEntryOut), { recursive: true });
+        await writeFile(absEntryOut, formatStandaloneModule(serialized, helpers, exportIdent), 'utf8');
+        console.log(`OK    Generated ${key} (${dispatched.chartType}) -> ${absEntryOut}`);
+        perEntryCount++;
+      } else {
+        if (needsRingTitleSync(res.option)) usedRingTitleSync = true;
+        bodyLines.push(`export const ${key} = ${serializeOption(res.option, 0, serCtx)};`);
+        bodyLines.push('');
+      }
     }
 
-    if (serCtx.usedSharedFormatter) {
-      lines.push(`export ${portableFormatterSource.replace(/^function\s+portableFormatter/, 'function formatChartTooltip')}`);
-      lines.push('');
-    }
-    if (usedRingTitleSync) {
-      lines.push(RING_TITLE_HELPER_SOURCE);
-      lines.push('');
-    }
-    lines.push(...bodyLines);
+    if (bodyLines.length) {
+      if (serCtx.usedSharedFormatter) {
+        lines.push(`export ${portableFormatterSource.replace(/^function\s+portableFormatter/, 'function formatChartTooltip')}`);
+        lines.push('');
+      }
+      if (usedRingTitleSync) {
+        lines.push(RING_TITLE_HELPER_SOURCE);
+        lines.push('');
+      }
+      lines.push(...bodyLines);
 
-    const output = lines.join('\n');
-    if (outPath) {
-      const absOut = resolve(outPath);
-      await mkdir(dirname(absOut), { recursive: true });
-      await writeFile(absOut, output, 'utf8');
-      console.log(`OK    Generated ${entries.length} chart option(s) -> ${absOut}`);
-    } else {
-      process.stdout.write(output);
+      const output = lines.join('\n');
+      if (outPath) {
+        const absOut = resolve(outPath);
+        await mkdir(dirname(absOut), { recursive: true });
+        await writeFile(absOut, output, 'utf8');
+        console.log(`OK    Generated ${entries.length - perEntryCount} chart option(s) -> ${absOut}`);
+      } else if (perEntryCount === 0) {
+        process.stdout.write(output);
+      }
     }
 
     if (allWarnings.length) {
@@ -1249,6 +1334,7 @@ async function runCli() {
       for (const w of allWarnings) console.error(`  - ${w}`);
       if (!allowWarnings) process.exit(1);
     }
+    await cleanupTempInput(batchPath, rmInput);
     process.exit(0);
   }
 
@@ -1266,22 +1352,25 @@ async function runCli() {
   }
 
   const isCaseFlow = rawType === 'case' || Boolean(getChartExample(rawType));
-  let rawText = jsonInline;
-  if (!rawText && inputPath) {
-    rawText = await readFile(resolve(inputPath), 'utf8');
-  } else if (!rawText && !isCaseFlow && !process.stdin.isTTY) {
-    rawText = await readStdin();
+  let parsedInput = null;
+  if (jsonInline) {
+    parsedInput = parseJsonText(jsonInline);
+  } else if (inputPath) {
+    parsedInput = await loadInputFile(inputPath);
+  } else if (!isCaseFlow && !process.stdin.isTTY) {
+    const stdinText = await readStdin();
+    if (stdinText) parsedInput = parseJsonText(stdinText);
   }
 
-  if (!rawText && !isCaseFlow) {
-    console.error('FAIL  Provide option JSON via --json, --input, or stdin');
+  if (!parsedInput && !isCaseFlow) {
+    console.error('FAIL  Provide option via --input (<file.js|.mjs|.json>), --json, or stdin');
     process.exit(1);
   }
 
   const dispatched = resolveChartDispatch({
     type: rawType,
     caseId: caseIdArg,
-    option: rawText ? parseJsonText(rawText) : null,
+    option: parsedInput,
     mode: explicitMode,
     sizeOpt: rawSizeOpt,
   });
@@ -1291,6 +1380,7 @@ async function runCli() {
 
   if (mode === 'lint') {
     console.log(JSON.stringify(res.issues, null, 2));
+    await cleanupTempInput(inputPath, rmInput);
     process.exit(res.issues.length ? 1 : 0);
   }
 
@@ -1304,10 +1394,10 @@ async function runCli() {
     if (needsRingTitleSync(res.option)) {
       helpers.push(RING_TITLE_HELPER_SOURCE);
     }
-    const helperPrefix = helpers.length ? `${helpers.join('\n\n')}\n\n` : '';
     const absOut = resolve(outPath);
+    const exportIdent = toExportIdent(absOut);
     await mkdir(dirname(absOut), { recursive: true });
-    await writeFile(absOut, `${helperPrefix}export default ${serialized};\n`, 'utf8');
+    await writeFile(absOut, formatStandaloneModule(serialized, helpers, exportIdent), 'utf8');
     console.log(`OK    Generated ${chartType} (${theme}) -> ${absOut}`);
   } else {
     process.stdout.write(serializeOption(res.option) + '\n');
@@ -1318,6 +1408,7 @@ async function runCli() {
     for (const w of res.warnings) console.error(`  - ${w}`);
     if (!allowWarnings) process.exit(1);
   }
+  await cleanupTempInput(inputPath, rmInput);
 
 }
 
