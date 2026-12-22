@@ -226,14 +226,17 @@ function applyConditionalStrong(option, conditionalSpec) {
     if (isNil(specVal)) continue;
     // option 中不存在该字段 → 不注入（用户未开启此组件）
     if (isNil(option[key])) continue;
-    // dataZoom 可能是数组（多个缩放器），逐元素覆盖样式
+    // dataZoom / title 可能是数组或单对象：已转化的轴单位标题（fontSize: 12 + fontWeight: normal）不被大标题强规范覆盖为 28
+    const isAxisUnitTitle = (item) =>
+      key === 'title' && isPlainObject(item) && item.textStyle
+      && item.textStyle.fontSize === 12 && item.textStyle.fontWeight === 'normal';
     if (isArray(option[key])) {
       option[key].forEach((item) => {
-        if (isPlainObject(item) && isPlainObject(specVal)) {
+        if (isPlainObject(item) && isPlainObject(specVal) && !isAxisUnitTitle(item)) {
           forceMerge(item, specVal);
         }
       });
-    } else if (isPlainObject(option[key]) && isPlainObject(specVal)) {
+    } else if (isPlainObject(option[key]) && isPlainObject(specVal) && !isAxisUnitTitle(option[key])) {
       forceMerge(option[key], specVal);
     }
   }
@@ -452,14 +455,14 @@ export function applyWeakSpec(option, chartType, theme = 'light', ctx = {}) {
 // 各图表的 postProcess 动态规则描述（文本，供 LLM 理解逻辑）
 const POST_PROCESS_RULES = {
   BarChart: [
-    'yAxis.name 转化为 title：当 yAxis 有 name 且 option.title 未设置 text 时，name 转为 title.text，title.textStyle 复用 yAxis.nameTextStyle 样式，title 位置 top=0 / left=0 / padding=[2,0,0,grid.left]，fontWeight=normal，并清空 yAxis.name',
+    'yAxis.name 转化为 title：当 yAxis 有 name 且 option.title 无 text 时转为单 title（fontSize:12）；若已有主标题，则将轴 name 转为第二个 title 并以数组形式共存，同时抬高 grid.top 避免重叠，并清空 yAxis.name',
     'borderRadius 动态计算：竖向非堆叠柱顶部圆角 [r,r,0,0]；横向非堆叠柱右侧圆角 [0,r,r,0]；堆叠仅顶层有圆角其余 [0,0,0,0]；负值柱圆角反向（竖向底部 [0,0,r,r] / 横向左侧 [r,0,0,r]）；瀑布堆叠组（同 stack 含透明占位系列）可见悬浮柱四角全圆 [r,r,r,r]；仅当 series 未设 borderRadius 时填入',
     'tooltip formatter：仅当 LLM 未设 formatter 时注入，生成与组件库一致的 HTML 结构（标题 + 图标 + 名称 + 数值）',
     '图例图标：legend 存在时强制圆点（icon:"circle"），折线图保留默认线型',
     '迷你模式（mini 契约声明，管线最后执行、覆盖以上布局）：grid [1,0,1,0] 且 containLabel:false，图例/标题/tooltip 隐藏，坐标轴隐藏；xAxis.boundaryGap 保持 true，yAxis.max="dataMax"（柱状保留 0 基线）',
   ],
   LineChart: [
-    'yAxis.name 转化为 title：当 yAxis 有 name 且 option.title 未设置 text 时，name 转为 title.text，title.textStyle 复用 yAxis.nameTextStyle 样式，title 位置 top=0 / left=0 / padding=[2,0,0,grid.left]，fontWeight=normal，并清空 yAxis.name',
+    'yAxis.name 转化为 title：当 yAxis 有 name 且 option.title 无 text 时转为单 title（fontSize:12）；若已有主标题，则将轴 name 转为第二个 title 并以数组形式共存，同时抬高 grid.top 避免重叠，并清空 yAxis.name',
     'areaStyle 渐变色：仅当 series 已有 areaStyle 且无 color 时注入，按数据 min/max + colorAlpha(0.15) 计算线性渐变（全正值顶 alpha→底透明；含负值顶 alpha→0 线透明→底 alpha）',
     'emphasis.itemStyle.borderColor：按 series index 从 color 轮取系列色，设为 hover 圆圈描边色（仅当未设时）',
     'tooltip formatter：同 BarChart',
@@ -481,7 +484,7 @@ const POST_PROCESS_RULES = {
     'tooltip formatter：同 BarChart，item 触发模式',
     'splitLine 刻度线默认隐藏（弱规范，a2ui 默认 feature/a2ui/gaugeChart.js）：契约 series 显式 splitLine: { show: true } 可开启，length / distance / lineStyle 由弱规范补齐',
     'splitNumber 默认 -1（弱规范，a2ui 默认）：不分割刻度；契约 series 显式给 splitNumber 即保留（组件在刻度线显示时取 4 或用户值）',
-    '中心主副文本（detail.rich 与 option.title）：统一跟随环形圆盘图规则，按内环可用宽度 2*innerR*0.8 从主字号 [64,48,32,24]（行高 1.1）/ 副字号 [16,14,12]（行高 1.2）选取最大不溢出字号，主副间隙为 0',
+    '中心主副文本（detail.rich 与 option.title）：字号跟随环形圆盘图规则，按内环可用宽度 2*innerR*0.8 从主字号 [64,48,32,24] / 副字号 [16,14,12] 选取最大不溢出字号，主副间隙统一固定为 4',
     'detail.formatter 默认输出「{value|数值}\\n{name|名称}」（名称以字面量内嵌，自包含可序列化；用户已设则保留）',
     '数据值为 0 时 progress.roundCap 置 false（0 值圆角会渲染成圆点）',
     'itemStyle.width 存在时：progress/axisLine 宽度、splitLine 长度=width/距离=-width、axisLabel 距离=width+6 跟随',

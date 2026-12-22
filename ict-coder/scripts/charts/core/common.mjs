@@ -231,12 +231,11 @@ export function getConditionalStrongSpec(t, isPolar = false) {
 /**
  * 折线图/柱状图：yAxis.name 转化为 title
  *
- * 规则：当 yAxis 存在 name 时，将该 name 转化为 title.text，
- * title.textStyle 复用 yAxis.nameTextStyle 的样式，
- * title 位置固定为 top=0 / left=0 / padding=[20, 0, 0, grid.left]，
- * 并清空 yAxis.name（避免重复显示）。
- *
- * 仅当 option.title 未设置 text 时转化；用户已写 title.text 则保留不动。
+ * 规则：当 yAxis（横向柱图为 xAxis）存在 name 时，将该 name 转化为轴单位 title（复用轴 nameTextStyle，字号 12），
+ * 并清空轴 name（避免重复显示）：
+ * - 若 option.title 无 text：直接生成单个 title（top=0 / left=0 / padding=[2, 0, 0, grid.left]）；
+ * - 若 option.title 已有主标题（单对象或数组）：保留原有 title，将轴 name 转为另一个 title 合并为数组，
+ *   自动置于主标题下方并抬高 grid.top 避免重叠。
  *
  * @param {object} option 已经过强规范覆盖后的 option（grid 已就位）
  */
@@ -248,21 +247,63 @@ export function applyYAxisNameToTitle(option) {
   const isHorizontal = isObj(yAxis) && yAxis.type === 'category';
   const targetAxis = isHorizontal ? xAxis : yAxis;
   if (!isObj(targetAxis) || typeof targetAxis.name !== 'string' || !targetAxis.name.trim()) return;
-  // 用户已写 title.text → 保留用户标题，不转化
-  if (isObj(option.title) && option.title.text) return;
 
-  const gridLeft = isObj(option.grid) && !isNilLocal(option.grid.left) ? option.grid.left : 2;
-  const title = isObj(option.title) ? option.title : {};
-  title.text = targetAxis.name;
-  title.top = 0;
-  title.left = 0;
-  title.padding = [2, 0, 0, gridLeft];
-  // 复用轴 nameTextStyle 样式（color / fontSize 等），并固定 fontWeight
-  title.textStyle = { ...(isObj(targetAxis.nameTextStyle) ? targetAxis.nameTextStyle : {}) };
-  if (title.textStyle.color === undefined) title.textStyle.color = '#777777';
-  if (title.textStyle.fontSize === undefined) title.textStyle.fontSize = 12;
-  title.textStyle.fontWeight = 'normal';
-  option.title = title;
+  const axisName = targetAxis.name.trim();
+  const gridObj = Array.isArray(option.grid) ? option.grid[0] : option.grid;
+  const gridLeft = isObj(gridObj) && !isNilLocal(gridObj.left) ? gridObj.left : 2;
+  const unitTextStyle = { ...(isObj(targetAxis.nameTextStyle) ? targetAxis.nameTextStyle : {}) };
+  if (unitTextStyle.color === undefined) unitTextStyle.color = '#777777';
+  if (unitTextStyle.fontSize === undefined) unitTextStyle.fontSize = 12;
+  unitTextStyle.fontWeight = 'normal';
+
+  const existingTitles = Array.isArray(option.title)
+    ? option.title.filter((it) => isObj(it) && (it.text || it.subtext))
+    : (isObj(option.title) && (option.title.text || option.title.subtext) ? [option.title] : []);
+
+  if (existingTitles.length === 0) {
+    const title = isObj(option.title) ? option.title : {};
+    title.text = axisName;
+    title.top = 0;
+    title.left = 0;
+    title.padding = [2, 0, 0, gridLeft];
+    title.textStyle = unitTextStyle;
+    option.title = title;
+    targetAxis.name = '';
+    return;
+  }
+
+  // 幂等保护：已存在同名 title 时仅清空轴 name，不重复追加
+  if (existingTitles.some((it) => String(it.text || '').trim() === axisName)) {
+    targetAxis.name = '';
+    return;
+  }
+
+  // 计算已有主标题占据的底部位置，将轴单位 title 放在其下方并抬高 grid.top 防止重叠
+  let maxTitleBottom = 0;
+  for (const tItem of existingTitles) {
+    const tTop = typeof tItem.top === 'number' ? tItem.top : 0;
+    const mainFs = (tItem.textStyle && typeof tItem.textStyle.fontSize === 'number') ? tItem.textStyle.fontSize : 20;
+    const subFs = tItem.subtext
+      ? ((tItem.subtextStyle && typeof tItem.subtextStyle.fontSize === 'number') ? tItem.subtextStyle.fontSize : 14)
+      : 0;
+    const gap = tItem.subtext ? (typeof tItem.itemGap === 'number' ? tItem.itemGap : 8) : 0;
+    maxTitleBottom = Math.max(maxTitleBottom, tTop + mainFs + gap + subFs);
+  }
+  const unitTop = Math.round(maxTitleBottom + 8);
+  const axisUnitTitle = {
+    text: axisName,
+    top: unitTop,
+    left: 0,
+    padding: [2, 0, 0, gridLeft],
+    textStyle: unitTextStyle,
+  };
+
+  option.title = [...existingTitles, axisUnitTitle];
+  if (isObj(gridObj)) {
+    const minGridTop = unitTop + Math.max(24, (unitTextStyle.fontSize || 12) + 14);
+    const curGridTop = typeof gridObj.top === 'number' ? gridObj.top : 32;
+    if (curGridTop < minGridTop) gridObj.top = minGridTop;
+  }
   targetAxis.name = '';
 }
 
@@ -432,7 +473,7 @@ export function pickCenterTextSizes(mainText, subText, innerR) {
 /**
  * 环形图 / 仪表盘共用的 option.title 中心主副标题排版（字号、行高、间隙 0、居中定位）
  */
-export function applyCenterTitleLayout(option, center, innerR, ctx = {}) {
+export function applyCenterTitleLayout(option, center, innerR, ctx = {}, itemGap = 0) {
   if (!option.title || !Array.isArray(center) || center.length < 2) return;
   const [cxRaw, cyRaw] = center;
   const hasSize = typeof ctx.width === 'number' && ctx.width > 0
@@ -451,8 +492,8 @@ export function applyCenterTitleLayout(option, center, innerR, ctx = {}) {
   option.title.subtextStyle.fontSize = subSize;
   option.title.subtextStyle.lineHeight = subLineH;
 
-  // 规范：主副标题间隙固定为 0，去掉 ECharts 默认 5px padding 避免居中偏移
-  option.title.itemGap = 0;
+  // 主副标题间隙由调用方指定（环形饼图默认 0，仪表盘为 4），去掉 ECharts 默认 5px padding 避免居中偏移
+  option.title.itemGap = itemGap;
   option.title.padding = 0;
 
   if (hasSize) {
@@ -464,7 +505,7 @@ export function applyCenterTitleLayout(option, center, innerR, ctx = {}) {
     if (typeof cx === 'number' && typeof cy === 'number') {
       const hasMain = Boolean(option.title.text);
       const hasSub = Boolean(option.title.subtext);
-      const textH = (hasMain ? mainLineH : 0) + (hasSub ? subLineH : 0);
+      const textH = (hasMain ? mainLineH : 0) + (hasSub ? subLineH : 0) + (hasMain && hasSub ? itemGap : 0);
 
       option.title.left = typeof cxRaw === 'string' && cxRaw.includes('%') ? cxRaw : cx;
       option.title.textAlign = 'center';

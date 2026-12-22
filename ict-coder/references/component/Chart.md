@@ -142,7 +142,7 @@ const option = useMemo(() => {
   - **模式 C（纯拉伸弹性容器）**：必须截断两条高度反馈通道防止死循环——外层列容器 `flex: 1 1 0; min-height: 0; overflow: hidden`，包裹层 `flex: 1; min-height: 0; min-width: 0; overflow: hidden`，并保留 `min-height: 15rem` 底线。
 - **防挤压（Crush Guard）**：定高 `<Chart>`（模式 A / B）的直接父容器必须是普通 `display: block`，**严禁**直接放在 `display: flex; flex-direction: column` 下（`flex-shrink: 1` 会压扁图表）；通用卡片内容区用 `flex: 1 1 auto` 或流式布局。
 - **图型专项规范防覆盖**：
-  - **环形 `PieChart` / `GaugeChart` 中心主副文本**：`cli.mjs` 按 `16 + borderWidth` 计算精确像素 `radius`，中心主副文本统一按内径 `2*innerR*0.8` 选字号（主 `[64,48,32,24]` / 副 `[16,14,12]`，间隙 `0`）；**严禁在页面 JS 中用百分比覆盖 `PieChart` 的 `radius` / `center`**；带 `title` 中心主副标题时传 `onResize={syncRingTitle}` 自适应居中。
+  - **环形 `PieChart` / `GaugeChart` 中心主副文本**：`cli.mjs` 按 `16 + borderWidth` 计算精确像素 `radius`，中心主副文本统一按内径 `2*innerR*0.8` 选字号（主 `[64,48,32,24]` / 副 `[16,14,12]`，饼图间隙 `0`、仪表盘间隙 `4`）；**严禁在页面 JS 中用百分比覆盖 `PieChart` 的 `radius` / `center`**；带 `title` 中心主副标题时传 `onResize={syncRingTitle}` 自适应居中。
   - **`ProcessChart` 高度底线**：至少 `height >= 7rem + data.length * 3.1rem`（如 4 项 `>= 20rem`、5 项 `>= 23rem`），防止名称与进度条重叠。
 - **隐藏容器自愈**：`chart.jsx` 内置 `ResizeObserver`，在 `Tabs` / `Drawer` / `Modal` 展开或缩放时自动 `resize()` 并触发 `onResize(ec, dom)`。
 - **单轨深浅色与样式边界**：遵循 `<html class="dark">` 单轨换肤（静态图传 `{ light, dark }`，动态图用 `useApp().isDark`）；`ant.css` 已内置 `.ict-tt-*` Tooltip 样式，不在页面内写 antd 覆盖样式或手工重绘坐标轴/图例。

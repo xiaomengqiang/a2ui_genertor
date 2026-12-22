@@ -5,7 +5,7 @@
  * - 轨道/进度条宽度 barWidth（16），进度条 roundCap
  * - 大刻度 splitLine：默认隐藏（a2ui 默认），契约 series 显式 splitLine.show=true 时显示（length 7 / distance 0，有 itemStyle.width 时 length=width / distance=-width）
  * - 刻度数值 axisLabel（distance = barWidth + 6，fontSize 14，fontWeight 400）
- * - 中心主副文本（detail.rich 与 option.title）：统一跟随环形圆盘图规则（主字号 [64,48,32,24]/行高 1.1、副字号 [16,14,12]/行高 1.2、间隙 0，按内径 2*innerR*0.8 自适应）
+ * - 中心主副文本（detail.rich 与 option.title）：字号跟随环形圆盘图规则（主 [64,48,32,24]、副 [16,14,12]，按内径 2*innerR*0.8 自适应），主副间隙统一固定为 4
  * - 数据为 0 时进度条 roundCap 关闭（避免 0 值出现圆点）
  */
 
@@ -185,26 +185,27 @@ export function postProcess(option, t, ctx = {}) {
     const mainSample = value0 !== null && value0 !== undefined
       ? `${value0}${s.min === 0 && s.max === 100 ? '%' : ''}`
       : '';
-    const { mainSize, subSize, mainLineH, subLineH } = pickCenterTextSizes(mainSample, name0, innerR);
+    const { mainSize, subSize } = pickCenterTextSizes(mainSample, name0, innerR);
 
     s.detail = s.detail || {};
+    s.detail.padding = 0;
     s.detail.rich = s.detail.rich || {};
     const rich = s.detail.rich;
 
-    // 数值：主字号 / 行高 1.1 / bolder / 底部对齐
+    // 数值：主字号 / 紧贴行高 / bolder / 底部对齐 / 零间隙
     rich.value = rich.value || {};
     if (rich.value.fontSize === undefined) rich.value.fontSize = mainSize;
-    if (rich.value.lineHeight === undefined) rich.value.lineHeight = mainLineH;
+    rich.value.lineHeight = rich.value.fontSize;
     if (rich.value.fontWeight === undefined) rich.value.fontWeight = 'bolder';
     if (rich.value.verticalAlign === undefined) rich.value.verticalAlign = 'bottom';
-    if (rich.value.padding === undefined) rich.value.padding = [0, 0, 0, 0];
+    rich.value.padding = [0, 0, 0, 0];
 
-    // 名称：副字号 / 行高 1.2 / normal / 主副间隙 0
+    // 名称：副字号 / 紧贴行高 / normal / 与主文本间隙统一为 4
     rich.name = rich.name || {};
     if (rich.name.fontSize === undefined) rich.name.fontSize = subSize;
-    if (rich.name.lineHeight === undefined) rich.name.lineHeight = subLineH;
+    rich.name.lineHeight = rich.name.fontSize;
     if (rich.name.fontWeight === undefined) rich.name.fontWeight = 'normal';
-    if (rich.name.padding === undefined) rich.name.padding = [0, 0, 0, 0];
+    rich.name.padding = [4, 0, 0, 0];
 
     // 单位：副字号 / 底部对齐（补偿大字号数字下伸留白，使单位与数字底部视觉平齐）
     rich.unit = rich.unit || {};
@@ -239,7 +240,7 @@ export function postProcess(option, t, ctx = {}) {
         ? firstGauge.axisLine.lineStyle.width
         : t.barWidth);
     const innerR = outerR !== null && outerR > barW ? outerR - barW : null;
-    applyCenterTitleLayout(option, firstGauge.center || ['50%', '50%'], innerR, ctx);
+    applyCenterTitleLayout(option, firstGauge.center || ['50%', '50%'], innerR, ctx, 4);
     // 已使用 option.title 表达中心主副标题时，默认关闭 detail 避免中心文本重叠
     if (firstGauge.detail && firstGauge.detail.show === undefined) {
       firstGauge.detail.show = false;

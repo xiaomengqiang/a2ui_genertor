@@ -25,6 +25,7 @@ export async function runSpecCheck() {
 
   const NATIVE_CHECKS = [
     ["BarChart（基础竖柱）", "BarChart", { xAxis: { data: ["A", "B", "C"] }, yAxis: { name: "万元" }, series: [{ name: "销量", data: [120, 200, 150] }] }],
+    ["BarChart（主标题+轴单位双title）", "BarChart", { title: { text: "季度销量" }, xAxis: { data: ["Q1", "Q2", "Q3"] }, yAxis: { name: "万元" }, series: [{ name: "销量", data: [120, 200, 150] }] }],
     ["BarChart（横向柱）", "BarChart", { yAxis: { type: "category", data: ["华东", "华南", "华北"] }, xAxis: { name: "万元" }, series: [{ name: "营收", data: [320, 260, 190] }] }],
     ["BarChart（双轴柱线）", "BarChart", { xAxis: { data: ["Q1", "Q2", "Q3"] }, yAxis: [{ name: "营收" }, { name: "增速%" }], series: [{ name: "营收", type: "bar", data: [120, 180, 210] }, { name: "增速", type: "line", yAxisIndex: 1, data: [12, 18, 22] }] }],
     ["BarChart（极坐标环柱）", "BarChart", { polar: {}, angleAxis: { data: ["00", "06", "12", "18"] }, series: [{ coordinateSystem: "polar", name: "热度", data: [30, 80, 65, 95] }] }],
@@ -49,6 +50,17 @@ export async function runSpecCheck() {
       if (res.warnings.length || hasLegacyTt) {
         failCount++;
         console.error(`FAIL  ${label} [${theme}]: warnings=${JSON.stringify(res.warnings)} legacyTt=${hasLegacyTt}`);
+      }
+      if (label.includes("双title")) {
+        const titles = res.option?.title;
+        const okDual = Array.isArray(titles) && titles.length === 2
+          && titles[0]?.text === "季度销量"
+          && titles[1]?.text === "万元"
+          && titles[1]?.textStyle?.fontSize === 12;
+        if (!okDual) {
+          failCount++;
+          console.error(`FAIL  ${label} [${theme}]: expected dual title array, got ${JSON.stringify(titles)}`);
+        }
       }
     }
     console.log(`PASS  ${label} (light + dark)`);
