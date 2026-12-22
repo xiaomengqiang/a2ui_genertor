@@ -5,35 +5,27 @@
  * - 轨道/进度条宽度 barWidth（16），进度条 roundCap
  * - 大刻度 splitLine：默认隐藏（a2ui 默认），契约 series 显式 splitLine.show=true 时显示（length 7 / distance 0，有 itemStyle.width 时 length=width / distance=-width）
  * - 刻度数值 axisLabel（distance = barWidth + 6，fontSize 14，fontWeight 400）
- * - 中心文本 detail.rich：按仪表盘直径分级字号（≥200: 48/14、160~200: 36/12、<160: 32/12）
+ * - 中心主副文本（detail.rich 与 option.title）：统一跟随环形圆盘图规则（主字号 [64,48,32,24]/行高 1.1、副字号 [16,14,12]/行高 1.2、间隙 0，按内径 2*innerR*0.8 自适应）
  * - 数据为 0 时进度条 roundCap 关闭（避免 0 值出现圆点）
  */
 
-import { getCommonStrongSpec, getConditionalStrongSpec, getGaugeAxisStrongSpec, applyTooltipFormatter } from '../core/common.mjs';
+import {
+  getCommonStrongSpec,
+  getConditionalStrongSpec,
+  getGaugeAxisStrongSpec,
+  applyTooltipFormatter,
+  pickCenterTextSizes,
+  applyCenterTitleLayout,
+} from '../core/common.mjs';
 
-/**
- * 按仪表盘直径计算中心文本尺寸（复刻 handleSize）
- * @param {number} diameter 仪表盘直径（px）
- * @returns {{mainFontSize:number, secondaryFontSize:number, space:number}}
- */
-function getSizeData(diameter) {
-  if (diameter >= 200) {
-    return { mainFontSize: 48, secondaryFontSize: 14, space: 28 };
-  }
-  if (diameter >= 160) {
-    return { mainFontSize: 36, secondaryFontSize: 12, space: 4 };
-  }
-  return { mainFontSize: 32, secondaryFontSize: 12, space: 0 };
-}
-
-/** 半径（'70%' 或数值）→ 直径 px */
-function toDiameter(radius, radiusSize) {
+/** 半径（'70%' 或数值）→ 外半径 px */
+function toOuterRadiusPx(radius, minSide) {
   const r = parseFloat(radius);
   if (!Number.isFinite(r)) return null;
   if (typeof radius === 'string' && radius.includes('%')) {
-    return (radiusSize * r) / 100;
+    return typeof minSide === 'number' && minSide > 0 ? (minSide / 2) * (r / 100) : null;
   }
-  return r * 2;
+  return r;
 }
 
 /**
@@ -181,34 +173,45 @@ export function postProcess(option, t, ctx = {}) {
       s.progress.roundCap = false;
     }
 
-    // ---- 中心文本：detail.rich 分级字号 + 默认 formatter ----
-    const diameter = toDiameter(s.radius !== undefined ? s.radius : '70%', radiusSize !== null ? radiusSize : 0);
-    const sizeData = getSizeData(diameter !== null ? diameter : 0);
+    // ---- 中心主副文本：统一跟随圆盘图规则（按内径 2*innerR*0.8 选字号，行高 1.1/1.2，主副间隙 0） ----
+    const outerR = toOuterRadiusPx(s.radius !== undefined ? s.radius : '70%', radiusSize);
+    const barW = (s.progress && typeof s.progress.width === 'number' && s.progress.width > 0)
+      ? s.progress.width
+      : (s.axisLine && s.axisLine.lineStyle && typeof s.axisLine.lineStyle.width === 'number' && s.axisLine.lineStyle.width > 0
+        ? s.axisLine.lineStyle.width
+        : t.barWidth);
+    const innerR = outerR !== null && outerR > barW ? outerR - barW : null;
     const name0 = d0 && typeof d0 === 'object' && d0.name ? `${d0.name}` : '';
+    const mainSample = value0 !== null && value0 !== undefined
+      ? `${value0}${s.min === 0 && s.max === 100 ? '%' : ''}`
+      : '';
+    const { mainSize, subSize, mainLineH, subLineH } = pickCenterTextSizes(mainSample, name0, innerR);
 
     s.detail = s.detail || {};
     s.detail.rich = s.detail.rich || {};
     const rich = s.detail.rich;
 
-    // 数值：主字号 / bolder / 底部对齐
+    // 数值：主字号 / 行高 1.1 / bolder / 底部对齐
     rich.value = rich.value || {};
-    if (rich.value.fontSize === undefined) rich.value.fontSize = sizeData.mainFontSize;
+    if (rich.value.fontSize === undefined) rich.value.fontSize = mainSize;
+    if (rich.value.lineHeight === undefined) rich.value.lineHeight = mainLineH;
     if (rich.value.fontWeight === undefined) rich.value.fontWeight = 'bolder';
     if (rich.value.verticalAlign === undefined) rich.value.verticalAlign = 'bottom';
     if (rich.value.padding === undefined) rich.value.padding = [0, 0, 0, 0];
 
-    // 名称：次级字号 / normal
+    // 名称：副字号 / 行高 1.2 / normal / 主副间隙 0
     rich.name = rich.name || {};
-    if (rich.name.fontSize === undefined) rich.name.fontSize = sizeData.secondaryFontSize;
+    if (rich.name.fontSize === undefined) rich.name.fontSize = subSize;
+    if (rich.name.lineHeight === undefined) rich.name.lineHeight = subLineH;
     if (rich.name.fontWeight === undefined) rich.name.fontWeight = 'normal';
-    if (rich.name.padding === undefined) rich.name.padding = [sizeData.space, 0, 0, 0];
+    if (rich.name.padding === undefined) rich.name.padding = [0, 0, 0, 0];
 
-    // 单位：次级字号 / 底部对齐（补偿大字号数字下伸留白，使单位与数字底部视觉平齐）
+    // 单位：副字号 / 底部对齐（补偿大字号数字下伸留白，使单位与数字底部视觉平齐）
     rich.unit = rich.unit || {};
-    if (rich.unit.fontSize === undefined) rich.unit.fontSize = sizeData.secondaryFontSize;
+    if (rich.unit.fontSize === undefined) rich.unit.fontSize = subSize;
     if (rich.unit.verticalAlign === undefined) rich.unit.verticalAlign = 'bottom';
     if (rich.unit.padding === undefined) {
-      const unitBottomPad = Math.max(2, Math.round((sizeData.mainFontSize - sizeData.secondaryFontSize) * 0.15));
+      const unitBottomPad = Math.max(2, Math.round((mainSize - subSize) * 0.15));
       rich.unit.padding = [0, 0, unitBottomPad, 2];
     }
 
@@ -224,4 +227,22 @@ export function postProcess(option, t, ctx = {}) {
       `);
     }
   });
+
+  // ---- option.title 中心主副标题：与环形圆盘图保持完全一致的字号/行高/居中规则 ----
+  const firstGauge = option.series.find((s) => s && s.type === 'gauge');
+  if (firstGauge && option.title && !Array.isArray(option.title) && option.title.show !== false
+    && (option.title.text || option.title.subtext)) {
+    const outerR = toOuterRadiusPx(firstGauge.radius !== undefined ? firstGauge.radius : '70%', radiusSize);
+    const barW = (firstGauge.progress && typeof firstGauge.progress.width === 'number' && firstGauge.progress.width > 0)
+      ? firstGauge.progress.width
+      : (firstGauge.axisLine && firstGauge.axisLine.lineStyle && typeof firstGauge.axisLine.lineStyle.width === 'number'
+        ? firstGauge.axisLine.lineStyle.width
+        : t.barWidth);
+    const innerR = outerR !== null && outerR > barW ? outerR - barW : null;
+    applyCenterTitleLayout(option, firstGauge.center || ['50%', '50%'], innerR, ctx);
+    // 已使用 option.title 表达中心主副标题时，默认关闭 detail 避免中心文本重叠
+    if (firstGauge.detail && firstGauge.detail.show === undefined) {
+      firstGauge.detail.show = false;
+    }
+  }
 }

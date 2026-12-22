@@ -391,3 +391,90 @@ export function getGaugeAxisStrongSpec(t) {
     },
   };
 }
+
+const CENTER_MAIN_FONT_SIZES = [64, 48, 32, 24];
+const CENTER_SUB_FONT_SIZES = [16, 14, 12];
+
+function measureCenterTextWidth(text, fontSize) {
+  if (!text) return 0;
+  let w = 0;
+  for (const ch of String(text)) {
+    w += ch.charCodeAt(0) > 255 ? fontSize : fontSize * 0.55;
+  }
+  return w;
+}
+
+function pickCenterFontSize(text, scale, availableW, fallback) {
+  if (!text || availableW == null) return fallback;
+  for (const size of scale) {
+    if (measureCenterTextWidth(text, size) <= availableW) return size;
+  }
+  return scale[scale.length - 1];
+}
+
+/**
+ * 环形图 / 仪表盘共用的中心主副文本字号与行高计算规则：
+ * - 主文本字号档位 [64, 48, 32, 24]（行高 1.1），副文本字号档位 [16, 14, 12]（行高 1.2）
+ * - 按内环可用宽度 2 * innerR * 0.8 从大到小选取不溢出的最大字号；无尺寸时回退 24 / 12
+ */
+export function pickCenterTextSizes(mainText, subText, innerR) {
+  const availableW = typeof innerR === 'number' && innerR > 0 ? 2 * innerR * 0.8 : null;
+  const mainSize = pickCenterFontSize(mainText, CENTER_MAIN_FONT_SIZES, availableW, 24);
+  const subSize = pickCenterFontSize(subText, CENTER_SUB_FONT_SIZES, availableW, 12);
+  return {
+    mainSize,
+    subSize,
+    mainLineH: Math.round(mainSize * 1.1),
+    subLineH: Math.round(subSize * 1.2),
+  };
+}
+
+/**
+ * 环形图 / 仪表盘共用的 option.title 中心主副标题排版（字号、行高、间隙 0、居中定位）
+ */
+export function applyCenterTitleLayout(option, center, innerR, ctx = {}) {
+  if (!option.title || !Array.isArray(center) || center.length < 2) return;
+  const [cxRaw, cyRaw] = center;
+  const hasSize = typeof ctx.width === 'number' && ctx.width > 0
+    && typeof ctx.height === 'number' && ctx.height > 0;
+  const { mainSize, subSize, mainLineH, subLineH } = pickCenterTextSizes(
+    option.title.text,
+    option.title.subtext,
+    innerR
+  );
+
+  if (!option.title.textStyle) option.title.textStyle = {};
+  option.title.textStyle.fontSize = mainSize;
+  option.title.textStyle.lineHeight = mainLineH;
+
+  if (!option.title.subtextStyle) option.title.subtextStyle = {};
+  option.title.subtextStyle.fontSize = subSize;
+  option.title.subtextStyle.lineHeight = subLineH;
+
+  // 规范：主副标题间隙固定为 0，去掉 ECharts 默认 5px padding 避免居中偏移
+  option.title.itemGap = 0;
+  option.title.padding = 0;
+
+  if (hasSize) {
+    const toPxX = (v) => (typeof v === 'string' && v.includes('%') ? (parseFloat(v) / 100) * ctx.width : v);
+    const toPxY = (v) => (typeof v === 'string' && v.includes('%') ? (parseFloat(v) / 100) * ctx.height : v);
+    const cx = toPxX(cxRaw);
+    const cy = toPxY(cyRaw);
+
+    if (typeof cx === 'number' && typeof cy === 'number') {
+      const hasMain = Boolean(option.title.text);
+      const hasSub = Boolean(option.title.subtext);
+      const textH = (hasMain ? mainLineH : 0) + (hasSub ? subLineH : 0);
+
+      option.title.left = typeof cxRaw === 'string' && cxRaw.includes('%') ? cxRaw : cx;
+      option.title.textAlign = 'center';
+      option.title.textVerticalAlign = 'top';
+      option.title.top = Math.round((cy - textH / 2) * 10) / 10;
+    }
+  } else {
+    option.title.left = cxRaw;
+    option.title.textAlign = 'center';
+    option.title.top = cyRaw === '50%' ? 'middle' : cyRaw;
+    option.title.textVerticalAlign = 'middle';
+  }
+}

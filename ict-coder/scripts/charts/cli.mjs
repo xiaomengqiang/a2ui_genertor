@@ -1463,18 +1463,24 @@ async function runCli() {
     if (!opt.title.text && !opt.title.subtext) return false;
     if (opt.title.textVerticalAlign !== 'top') return false;
     if (!Array.isArray(opt.series) || opt.series.length !== 1) return false;
-    const pie = opt.series[0];
-    if (!pie || pie.type !== 'pie' || !Array.isArray(pie.radius) || !Array.isArray(pie.center)) return false;
-    return typeof pie.center[1] === 'string' && pie.center[1].includes('%');
+    const s0 = opt.series[0];
+    if (!s0 || !Array.isArray(s0.center)) return false;
+    const isRingPie = s0.type === 'pie' && Array.isArray(s0.radius);
+    const isGauge = s0.type === 'gauge';
+    if (!isRingPie && !isGauge) return false;
+    return typeof s0.center[1] === 'string' && s0.center[1].includes('%');
   }
 
   const RING_TITLE_HELPER_SOURCE = `export function syncRingTitle(ecInstance, dom, option) {
   if (!ecInstance || ecInstance.isDisposed?.() || !dom || dom.clientHeight <= 0) return;
   const opt = option || ecInstance.getOption();
   const title = Array.isArray(opt?.title) ? opt.title[0] : opt?.title;
-  const pie = Array.isArray(opt?.series) ? opt.series[0] : null;
-  if (!title || !pie || pie.type !== 'pie' || !Array.isArray(pie.radius) || !Array.isArray(pie.center)) return;
-  const [cxRaw, cyRaw] = pie.center;
+  const s0 = Array.isArray(opt?.series) ? opt.series[0] : null;
+  if (!title || !s0 || !Array.isArray(s0.center)) return;
+  const isRingPie = s0.type === 'pie' && Array.isArray(s0.radius);
+  const isGauge = s0.type === 'gauge';
+  if (!isRingPie && !isGauge) return;
+  const [cxRaw, cyRaw] = s0.center;
   if (typeof cyRaw !== 'string' || !cyRaw.includes('%')) return;
   if (title.textVerticalAlign !== 'top') return;
   const mainLineH = title.textStyle?.lineHeight || title.textStyle?.fontSize || 0;

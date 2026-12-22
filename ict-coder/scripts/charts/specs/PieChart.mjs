@@ -2,7 +2,7 @@
  * 饼图 PieChart —— 强规范 + 弱规范默认值
  */
 
-import { getCommonStrongSpec, getConditionalStrongSpec, applyTooltipFormatter } from '../core/common.mjs';
+import { getCommonStrongSpec, getConditionalStrongSpec, applyTooltipFormatter, applyCenterTitleLayout } from '../core/common.mjs';
 
 /**
  * 获取饼图强规范
@@ -237,73 +237,9 @@ export function postProcess(option, t, ctx = {}) {
 
   // ---- title 位置：按文本宽高计算，放置在圆环中心居中 ----
   if (option.title && pieSeries.center) {
-    const [cxRaw, cyRaw] = pieSeries.center;
-    const CENTER_FONT_SIZES = [64, 48, 32, 24];
-    const SUB_FONT_SIZES = [16, 14, 12];
-
-    // 估算文本宽度：全角字符按 1 × fontSize，半角字符按 0.55 × fontSize
-    const measure = (text, fontSize) => {
-      if (!text) return 0;
-      let w = 0;
-      for (const ch of String(text)) {
-        w += ch.charCodeAt(0) > 255 ? fontSize : fontSize * 0.55;
-      }
-      return w;
-    };
-
-    const pickFromScale = (text, scale, availableW, fallback) => {
-      if (!text || availableW == null) return fallback;
-      for (const size of scale) {
-        if (measure(text, size) <= availableW) return size;
-      }
-      return scale[scale.length - 1];
-    };
-
     const innerR = Array.isArray(pieSeries.radius) && typeof pieSeries.radius[0] === 'number'
       ? pieSeries.radius[0]
       : null;
-    const availableW = innerR != null ? 2 * innerR * 0.8 : null;
-
-    const mainSize = pickFromScale(option.title.text, CENTER_FONT_SIZES, availableW, 24);
-    const subSize = pickFromScale(option.title.subtext, SUB_FONT_SIZES, availableW, 12);
-    const mainLineH = Math.round(mainSize * 1.1);
-    const subLineH = Math.round(subSize * 1.2);
-
-    if (!option.title.textStyle) option.title.textStyle = {};
-    option.title.textStyle.fontSize = mainSize;
-    option.title.textStyle.lineHeight = mainLineH;
-
-    if (!option.title.subtextStyle) option.title.subtextStyle = {};
-    option.title.subtextStyle.fontSize = subSize;
-    option.title.subtextStyle.lineHeight = subLineH;
-
-    // 规范：主副标题间隙固定为 0，去掉 ECharts 默认 5px padding 避免居中偏移
-    option.title.itemGap = 0;
-    option.title.padding = 0;
-
-    if (hasSize) {
-      const toPxX = (v) => (typeof v === 'string' && v.includes('%') ? (parseFloat(v) / 100) * ctx.width : v);
-      const toPxY = (v) => (typeof v === 'string' && v.includes('%') ? (parseFloat(v) / 100) * ctx.height : v);
-      const cx = toPxX(cxRaw);
-      const cy = toPxY(cyRaw);
-
-      if (typeof cx === 'number' && typeof cy === 'number') {
-        const hasMain = Boolean(option.title.text);
-        const hasSub = Boolean(option.title.subtext);
-        const textH = (hasMain ? mainLineH : 0) + (hasSub ? subLineH : 0);
-
-        // 水平方向：若圆心 X 为百分比（如 '50%'），保留百分比以适配响应式容器宽度，配合 textAlign:'center' 严格居中
-        option.title.left = typeof cxRaw === 'string' && cxRaw.includes('%') ? cxRaw : cx;
-        option.title.textAlign = 'center';
-        option.title.textVerticalAlign = 'top';
-        option.title.top = Math.round((cy - textH / 2) * 10) / 10;
-      }
-    } else {
-      // 无容器尺寸：跟随圆心百分比居中，主副标题均按 center 对齐
-      option.title.left = cxRaw;
-      option.title.textAlign = 'center';
-      option.title.top = cyRaw === '50%' ? 'middle' : cyRaw;
-      option.title.textVerticalAlign = 'middle';
-    }
+    applyCenterTitleLayout(option, pieSeries.center, innerR, ctx);
   }
 }
