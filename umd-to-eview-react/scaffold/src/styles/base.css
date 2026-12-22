@@ -15,7 +15,7 @@ body.ev_no_wcag *:not([class^="ev"]):focus {
     line-height: 0;
   }
   .ev_button_icon > span {
-    display: flex;
+    display: flex !important;
   }
 }
 
@@ -24,6 +24,12 @@ body.ev_no_wcag *:not([class^="ev"]):focus {
   height: auto;
 }
 
+.ev_popup_option {
+  &:has(> span[mode]) {
+    display: flex;
+    align-items: center;
+  }
+}
 /* 抽屉自写底部操作栏 */
 .app-drawer-footer {
   position: sticky;
