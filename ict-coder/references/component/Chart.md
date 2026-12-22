@@ -2,7 +2,7 @@
 
 > **运行时**：浏览器内置原生 **ECharts 6.1.0**（`public/library/echarts.min.js`，SVG 渲染），`<Chart>`（`public/shared/chart.jsx`）为纯 `option` 渲染组件。
 > **规范引擎**：源码位于 `{skill-dir}/scripts/charts/`，通过 Node CLI 离线输出 `light` / `dark` 双主题 `option` 模块并落盘，浏览器零规范引擎开销。
-> **核心原则**：输入配置（推荐 `.mjs` 以支持 `formatter` / `color` / `symbolSize` 等函数，亦兼容 `.json`）**始终保持 ECharts 原生 `option` 格式**。
+> **核心原则**：输入配置（推荐 `.mjs` 以支持 `formatter` / `color` / `symbolSize` 等函数，亦兼容 `.json`）**始终保持 ECharts 原生 `option` 格式**；所有回调函数必须**完全自包含**（严禁引用模块顶层变量或外部辅助函数，否则离线序列化后会报 `ReferenceError`；业务字段请挂在 `series.data` 项上通过 `params.data` 读取）。
 
 ## 1. 完整图表生成工作流程
 

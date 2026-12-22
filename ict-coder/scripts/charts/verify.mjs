@@ -20,7 +20,7 @@ const execFileP = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export async function runSpecCheck() {
-  const { applyDataOnly, applyCustomTheme, listChartTypes } = await import("./cli.mjs");
+  const { applyDataOnly, applyCustomTheme, listChartTypes, findExternalClosures } = await import("./cli.mjs");
   const { CHART_EXAMPLES } = await import("./cases/catalog.mjs");
 
   const NATIVE_CHECKS = [
@@ -72,6 +72,27 @@ export async function runSpecCheck() {
     }
   }
   console.log("PASS  Custom non-spec channel (light + dark)");
+
+  // Closure self-containment regression check (e.g. external escFactory / constants in formatter)
+  const leakyFn = new Function("params", "return escFactory(params.name) + EXTERNAL_DATA[params.dataIndex];");
+  const detectedClosures = findExternalClosures(leakyFn);
+  if (!detectedClosures.includes("escFactory") || !detectedClosures.includes("EXTERNAL_DATA")) {
+    failCount++;
+    console.error(`FAIL  Closure check missed external refs: got ${JSON.stringify(detectedClosures)}`);
+  } else {
+    const cleanFn = (params) => {
+      const esc = (v) => String(v).replace(/&/g, "&amp;");
+      const item = Array.isArray(params) ? params[0] : params;
+      return item && item.data ? `${esc(item.data.name)}: ${Number(item.data.value).toFixed(1)}%` : "";
+    };
+    const falsePositives = findExternalClosures(cleanFn);
+    if (falsePositives.length) {
+      failCount++;
+      console.error(`FAIL  Closure check false positive on clean formatter: ${JSON.stringify(falsePositives)}`);
+    } else {
+      console.log("PASS  Function closure self-containment check (catches external refs, 0 false positives)");
+    }
+  }
 
   const cliPath = resolve(__dirname, "./cli.mjs");
   for (const ex of CHART_EXAMPLES) {

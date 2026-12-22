@@ -858,6 +858,297 @@ export async function lint(option, chartType, theme = 'light') {
 
 /* ============================ 序列化 ============================ */
 
+const JS_KEYWORDS = new Set([
+  'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger',
+  'default', 'delete', 'do', 'else', 'enum', 'export', 'extends', 'false',
+  'finally', 'for', 'function', 'if', 'import', 'in', 'instanceof', 'let',
+  'new', 'null', 'of', 'return', 'static', 'super', 'switch', 'this', 'throw',
+  'true', 'try', 'typeof', 'var', 'void', 'while', 'with', 'yield', 'async',
+  'arguments', 'from', 'as', 'get', 'set',
+]);
+
+const JS_GLOBALS = new Set([
+  'Array', 'BigInt', 'Boolean', 'Date', 'Error', 'EvalError', 'Function',
+  'Infinity', 'Intl', 'JSON', 'Map', 'Math', 'NaN', 'Number', 'Object',
+  'Promise', 'Proxy', 'RangeError', 'ReferenceError', 'Reflect', 'RegExp',
+  'Set', 'String', 'Symbol', 'SyntaxError', 'TypeError', 'URIError',
+  'WeakMap', 'WeakSet', 'console', 'decodeURI', 'decodeURIComponent',
+  'document', 'echarts', 'encodeURI', 'encodeURIComponent', 'globalThis',
+  'isFinite', 'isNaN', 'parseFloat', 'parseInt', 'undefined', 'window',
+]);
+
+function stripJsLiteralsAndComments(code) {
+  let out = '';
+  const n = code.length;
+  let i = 0;
+  let prevNonSpace = '';
+  const tplBraceStack = [];
+
+  const isRegexAllowedAfter = (ch) =>
+    !ch || '=([,;:!&|?+-*/%^~<>{\n'.includes(ch);
+
+  while (i < n) {
+    const ch = code[i];
+    const next = code[i + 1];
+    // Line comment
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < n && code[i] !== '\n') i++;
+      out += ' ';
+      continue;
+    }
+    // Block comment
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < n && !(code[i] === '*' && code[i + 1] === '/')) i++;
+      i += 2;
+      out += ' ';
+      continue;
+    }
+    // Single / double quoted string
+    if (ch === '\'' || ch === '"') {
+      const quote = ch;
+      i++;
+      while (i < n && code[i] !== quote) {
+        if (code[i] === '\\') i++;
+        i++;
+      }
+      i++;
+      out += '""';
+      prevNonSpace = '"';
+      continue;
+    }
+    // Template literal
+    if (ch === '`') {
+      i++;
+      out += ' ';
+      while (i < n && code[i] !== '`') {
+        if (code[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (code[i] === '$' && code[i + 1] === '{') {
+          i += 2;
+          tplBraceStack.push(0);
+          out += ' ( ';
+          prevNonSpace = '(';
+          break;
+        }
+        i++;
+      }
+      if (i < n && code[i] === '`') {
+        i++;
+        out += ' ';
+        prevNonSpace = '"';
+      }
+      continue;
+    }
+    // Inside template ${ ... }
+    if (tplBraceStack.length > 0) {
+      if (ch === '{') {
+        tplBraceStack[tplBraceStack.length - 1]++;
+      } else if (ch === '}') {
+        if (tplBraceStack[tplBraceStack.length - 1] === 0) {
+          tplBraceStack.pop();
+          i++;
+          out += ' ) ';
+          prevNonSpace = ')';
+          // Resume scanning rest of template literal
+          while (i < n && code[i] !== '`') {
+            if (code[i] === '\\') {
+              i += 2;
+              continue;
+            }
+            if (code[i] === '$' && code[i + 1] === '{') {
+              i += 2;
+              tplBraceStack.push(0);
+              out += ' ( ';
+              prevNonSpace = '(';
+              break;
+            }
+            i++;
+          }
+          if (i < n && code[i] === '`') {
+            i++;
+            out += ' ';
+            prevNonSpace = '"';
+          }
+          continue;
+        }
+        tplBraceStack[tplBraceStack.length - 1]--;
+      }
+    }
+    // Regex literal
+    if (ch === '/' && next !== '/' && next !== '*' && isRegexAllowedAfter(prevNonSpace)) {
+      i++;
+      let inClass = false;
+      while (i < n) {
+        if (code[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (code[i] === '[') inClass = true;
+        else if (code[i] === ']') inClass = false;
+        else if (code[i] === '/' && !inClass) {
+          i++;
+          while (i < n && /[a-z]/i.test(code[i])) i++;
+          break;
+        }
+        i++;
+      }
+      out += '""';
+      prevNonSpace = '"';
+      continue;
+    }
+    out += ch;
+    if (!/\s/.test(ch)) prevNonSpace = ch;
+    i++;
+  }
+  return out;
+}
+
+function collectPatternBindings(patternStr, outSet) {
+  let depth = 0;
+  let inDefault = false;
+  const s = patternStr.trim();
+  const len = s.length;
+  let i = 0;
+  while (i < len) {
+    const ch = s[i];
+    if (ch === '(') { depth++; i++; continue; }
+    if (ch === ')') { depth = Math.max(0, depth - 1); i++; continue; }
+    if (ch === '=' && depth === 0) { inDefault = true; i++; continue; }
+    if ((ch === ',' || ch === '}' || ch === ']') && depth === 0) {
+      inDefault = false;
+      i++;
+      continue;
+    }
+    if (!inDefault && /[A-Za-z_$]/.test(ch)) {
+      let j = i + 1;
+      while (j < len && /[\w$]/.test(s[j])) j++;
+      const name = s.slice(i, j);
+      let k = j;
+      while (k < len && /\s/.test(s[k])) k++;
+      // In `{ key: alias }`, skip `key` and keep `alias`
+      if (s[k] !== ':' && !JS_KEYWORDS.has(name)) {
+        outSet.add(name);
+      }
+      i = j;
+      continue;
+    }
+    i++;
+  }
+}
+
+export function findExternalClosures(fn) {
+  if (typeof fn !== 'function' || fn === portableFormatter) return [];
+  const raw = fn.toString().trim();
+  if (!raw || raw.includes('[native code]')) return [];
+  const stripped = stripJsLiteralsAndComments(raw);
+  const declared = new Set();
+
+  // 1) Function declarations & expressions: function foo(a, b)
+  const fnRe = /\bfunction\s*([A-Za-z_$][\w$]*)?\s*\(([^)]*)\)/g;
+  let m;
+  while ((m = fnRe.exec(stripped)) !== null) {
+    if (m[1]) declared.add(m[1]);
+    collectPatternBindings(m[2], declared);
+  }
+  // 2) Method shorthand at start: formatter(p) { ... }
+  const methodStart = /^(?:async\s+)?([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*\{/.exec(stripped);
+  if (methodStart && !JS_KEYWORDS.has(methodStart[1])) {
+    declared.add(methodStart[1]);
+    collectPatternBindings(methodStart[2], declared);
+  }
+  // 3) Arrow functions: (a, b) => or a =>
+  const arrowParenRe = /\(([^()]*)\)\s*=>/g;
+  while ((m = arrowParenRe.exec(stripped)) !== null) {
+    collectPatternBindings(m[1], declared);
+  }
+  const arrowSingleRe = /\b([A-Za-z_$][\w$]*)\s*=>/g;
+  while ((m = arrowSingleRe.exec(stripped)) !== null) {
+    if (!JS_KEYWORDS.has(m[1])) declared.add(m[1]);
+  }
+  // 4) catch (err)
+  const catchRe = /\bcatch\s*\(\s*([A-Za-z_$][\w$]*)\s*\)/g;
+  while ((m = catchRe.exec(stripped)) !== null) {
+    declared.add(m[1]);
+  }
+  // 5) var / let / const declarations (including destructuring and comma-separated declarators)
+  const declRe = /\b(?:var|let|const)\s+([^;)\n]+)/g;
+  while ((m = declRe.exec(stripped)) !== null) {
+    const stmt = m[1];
+    // Stop before `in` / `of` in for-in / for-of
+    const loopCut = stmt.replace(/\s+\b(?:in|of)\b[\s\S]*$/, '');
+    let depth = 0;
+    let inInit = false;
+    let segStart = 0;
+    for (let idx = 0; idx <= loopCut.length; idx++) {
+      const c = loopCut[idx] || ',';
+      if (c === '{' || c === '[' || c === '(') depth++;
+      else if (c === '}' || c === ']' || c === ')') depth = Math.max(0, depth - 1);
+      else if (c === '=' && depth === 0 && loopCut[idx + 1] !== '=' && loopCut[idx - 1] !== '!' && loopCut[idx - 1] !== '<' && loopCut[idx - 1] !== '>') {
+        if (!inInit) {
+          collectPatternBindings(loopCut.slice(segStart, idx), declared);
+          inInit = true;
+        }
+      } else if (c === ',' && depth === 0) {
+        if (!inInit) collectPatternBindings(loopCut.slice(segStart, idx), declared);
+        inInit = false;
+        segStart = idx + 1;
+      }
+    }
+  }
+
+  // 6) Scan identifier references
+  const freeVars = new Set();
+  const idRe = /\b([A-Za-z_$][\w$]*)\b/g;
+  while ((m = idRe.exec(stripped)) !== null) {
+    const name = m[1];
+    if (JS_KEYWORDS.has(name) || JS_GLOBALS.has(name) || declared.has(name)) continue;
+    const start = m.index;
+    const end = start + name.length;
+    // Skip property access: obj.prop or obj?.prop
+    let p = start - 1;
+    while (p >= 0 && /\s/.test(stripped[p])) p--;
+    if (p >= 0 && stripped[p] === '.') continue;
+    // Skip object literal key: { prop: val } or , prop: val
+    let q = end;
+    while (q < stripped.length && /\s/.test(stripped[q])) q++;
+    if (stripped[q] === ':' && (p < 0 || stripped[p] === '{' || stripped[p] === ',')) continue;
+    freeVars.add(name);
+  }
+  return [...freeVars];
+}
+
+export function checkOptionClosures(option, warnings) {
+  const seen = new Set();
+  const walk = (val, path) => {
+    if (typeof val === 'function') {
+      const freeVars = findExternalClosures(val);
+      if (freeVars.length) {
+        const key = `${path}:${freeVars.join(',')}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          warnings.push(
+            `函数 ${path} 引用了外部作用域变量 [${freeVars.join(', ')}]，离线序列化后运行时会报 ReferenceError；请将辅助函数/常量内联到函数体内，或把字段挂在 series.data 项上通过 params.data 读取`
+          );
+        }
+      }
+      return;
+    }
+    if (!val || typeof val !== 'object') return;
+    if (Array.isArray(val)) {
+      val.forEach((item, idx) => walk(item, `${path}[${idx}]`));
+      return;
+    }
+    for (const k of Object.keys(val)) {
+      walk(val[k], path ? `${path}.${k}` : k);
+    }
+  };
+  walk(option, '');
+}
+
 /**
  * 把 option 输出成"纯 JS 字面量 + 无闭包函数"的源码，可直接内联进产物文件。
  * 函数用 toString() 输出——portableFormatter 无外部依赖，因此产物不需要 import。
@@ -1012,6 +1303,7 @@ async function runCli() {
       restoreUnitTitle(res.option, payload?.title, th);
       const rawWarnings = mode === 'full' ? (res.report?.warnings || []) : (res.warnings || []);
       const warnings = rawWarnings.filter((w) => !isRoutineBundleWarning(w));
+      checkOptionClosures(res.option, warnings);
       return { option: res.option, warnings };
     };
 
