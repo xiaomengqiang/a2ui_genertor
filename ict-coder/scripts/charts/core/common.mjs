@@ -433,8 +433,8 @@ export function getGaugeAxisStrongSpec(t) {
   };
 }
 
-const CENTER_MAIN_FONT_SIZES = [64, 48, 32, 24];
-const CENTER_SUB_FONT_SIZES = [16, 14, 12];
+const CENTER_MAIN_FONT_SIZES = [48, 32, 24];
+const CENTER_SUB_FONT_SIZES = [14, 12];
 
 function measureCenterTextWidth(text, fontSize) {
   if (!text) return 0;
@@ -455,7 +455,7 @@ function pickCenterFontSize(text, scale, availableW, fallback) {
 
 /**
  * 环形图 / 仪表盘共用的中心主副文本字号与行高计算规则：
- * - 主文本字号档位 [64, 48, 32, 24]（行高 1.1），副文本字号档位 [16, 14, 12]（行高 1.2）
+ * - 主文本字号档位 [48, 32, 24]（行高 1.1），副文本字号档位 [14, 12]（行高 1.2）
  * - 按内环可用宽度 2 * innerR * 0.8 从大到小选取不溢出的最大字号；无尺寸时回退 24 / 12
  */
 export function pickCenterTextSizes(mainText, subText, innerR) {

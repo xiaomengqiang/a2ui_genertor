@@ -5,7 +5,7 @@
  * - 轨道/进度条宽度 barWidth（16），进度条 roundCap
  * - 大刻度 splitLine：默认隐藏（a2ui 默认），契约 series 显式 splitLine.show=true 时显示（length 7 / distance 0，有 itemStyle.width 时 length=width / distance=-width）
  * - 刻度数值 axisLabel（distance = barWidth + 6，fontSize 14，fontWeight 400）
- * - 中心主副文本（detail.rich 与 option.title）：字号跟随环形圆盘图规则（主 [64,48,32,24]、副 [16,14,12]，按内径 2*innerR*0.8 自适应），主副间隙统一固定为 4
+ * - 中心主副文本（detail.rich 与 option.title）：字号跟随环形圆盘图规则（主 [48,32,24]、副 [14,12]，按内径 2*innerR*0.8 自适应），主副间隙统一固定为 4
  * - 数据为 0 时进度条 roundCap 关闭（避免 0 值出现圆点）
  */
 

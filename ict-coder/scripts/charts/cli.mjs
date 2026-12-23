@@ -1472,7 +1472,7 @@ async function runCli() {
   }
 
   const RING_TITLE_HELPER_SOURCE = `export function syncRingTitle(ecInstance, dom, option) {
-  if (!ecInstance || ecInstance.isDisposed?.() || !dom || dom.clientHeight <= 0) return;
+  if (!ecInstance || ecInstance.isDisposed?.() || !dom || dom.clientWidth <= 0 || dom.clientHeight <= 0) return;
   const opt = option || ecInstance.getOption();
   const title = Array.isArray(opt?.title) ? opt.title[0] : opt?.title;
   const s0 = Array.isArray(opt?.series) ? opt.series[0] : null;
@@ -1483,15 +1483,48 @@ async function runCli() {
   const [cxRaw, cyRaw] = s0.center;
   if (typeof cyRaw !== 'string' || !cyRaw.includes('%')) return;
   if (title.textVerticalAlign !== 'top') return;
-  const mainLineH = title.textStyle?.lineHeight || title.textStyle?.fontSize || 0;
-  const subLineH = title.subtext ? (title.subtextStyle?.lineHeight || title.subtextStyle?.fontSize || 0) : 0;
+  const minSide = Math.min(dom.clientWidth, dom.clientHeight);
+  const toR = (v) => (typeof v === 'string' && v.includes('%') ? (parseFloat(v) / 100) * (minSide / 2) : Number(v));
+  let innerR = 0;
+  if (isRingPie) {
+    innerR = toR(s0.radius[0]);
+  } else {
+    const outerR = toR(s0.radius != null ? s0.radius : '70%');
+    const barW = (s0.progress && typeof s0.progress.width === 'number' && s0.progress.width > 0) ? s0.progress.width : 16;
+    innerR = outerR - barW;
+  }
+  const measure = (text, fs) => {
+    if (!text) return 0;
+    let w = 0;
+    for (const ch of String(text)) w += ch.charCodeAt(0) > 255 ? fs : fs * 0.55;
+    return w;
+  };
+  const pick = (text, scale, availW, minFs) => {
+    if (!text || !(availW > 0)) return scale[scale.length - 1];
+    for (const sz of scale) {
+      if (measure(text, sz) <= availW) return sz;
+    }
+    const smallest = scale[scale.length - 1];
+    const w = measure(text, smallest);
+    return w > availW ? Math.max(minFs, Math.floor((smallest * availW) / w)) : smallest;
+  };
+  const availW = innerR > 0 ? 2 * innerR * 0.8 : 0;
+  const hasMain = Boolean(title.text);
+  const hasSub = Boolean(title.subtext);
+  const mainSize = hasMain ? pick(title.text, [48, 32, 24], availW, 12) : 0;
+  const subSize = hasSub ? pick(title.subtext, [14, 12], availW, 10) : 0;
+  const mainLineH = hasMain ? Math.round(mainSize * 1.1) : 0;
+  const subLineH = hasSub ? Math.round(subSize * 1.2) : 0;
   const itemGap = typeof title.itemGap === 'number' ? title.itemGap : 0;
-  const textH = mainLineH + (subLineH > 0 ? itemGap + subLineH : 0);
+  const textH = mainLineH + (subLineH > 0 ? (mainLineH > 0 ? itemGap : 0) + subLineH : 0);
   if (textH <= 0) return;
   const cy = (parseFloat(cyRaw) / 100) * dom.clientHeight;
   const top = Math.round((cy - textH / 2) * 10) / 10;
   const left = typeof cxRaw === 'string' && cxRaw.includes('%') ? cxRaw : title.left;
-  ecInstance.setOption({ title: { left, top } }, false);
+  const patch = { left, top };
+  if (hasMain) patch.textStyle = { fontSize: mainSize, lineHeight: mainLineH };
+  if (hasSub) patch.subtextStyle = { fontSize: subSize, lineHeight: subLineH };
+  ecInstance.setOption({ title: patch }, false);
 }`;
 
   const __chartsDir = dirname(fileURLToPath(import.meta.url));

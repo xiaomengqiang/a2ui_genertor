@@ -484,7 +484,7 @@ const POST_PROCESS_RULES = {
     'tooltip formatter：同 BarChart，item 触发模式',
     'splitLine 刻度线默认隐藏（弱规范，a2ui 默认 feature/a2ui/gaugeChart.js）：契约 series 显式 splitLine: { show: true } 可开启，length / distance / lineStyle 由弱规范补齐',
     'splitNumber 默认 -1（弱规范，a2ui 默认）：不分割刻度；契约 series 显式给 splitNumber 即保留（组件在刻度线显示时取 4 或用户值）',
-    '中心主副文本（detail.rich 与 option.title）：字号跟随环形圆盘图规则，按内环可用宽度 2*innerR*0.8 从主字号 [64,48,32,24] / 副字号 [16,14,12] 选取最大不溢出字号，主副间隙统一固定为 4',
+    '中心主副文本（detail.rich 与 option.title）：字号跟随环形圆盘图规则，按内环可用宽度 2*innerR*0.8 从主字号 [48,32,24] / 副字号 [14,12] 选取最大不溢出字号，主副间隙统一固定为 4',
     'detail.formatter 默认输出「{value|数值}\\n{name|名称}」（名称以字面量内嵌，自包含可序列化；用户已设则保留）',
     '数据值为 0 时 progress.roundCap 置 false（0 值圆角会渲染成圆点）',
     'itemStyle.width 存在时：progress/axisLine 宽度、splitLine 长度=width/距离=-width、axisLabel 距离=width+6 跟随',
