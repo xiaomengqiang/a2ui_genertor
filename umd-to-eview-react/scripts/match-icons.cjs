@@ -274,11 +274,14 @@ function buildReplacement(match, props, context) {
     out.push(`iconColor={['currentcolor']}`);
   }
 
-  // type：图标类型 variant→type（查表映射，非原样透传——源 variant 词汇与 icon+ type 词汇不一致，见 variantToType）。
+  // type：图标类型 variant→type（转换期查表映射，非原样透传——源 variant 词汇与 icon+ type 词汇不一致，见 variantToType）。
   // 可选 lined(默认省略)/filled/lined-twotone/filled-twotone/round-bg/square-bg。
-  const typeVal = variantToType(props.variant);
-  if (typeVal) {
-    out.push(`type="${typeVal}"`);
+  // 动态 variant（props.variantExpr）：脚本不挂 type、不注入映射表，交 LLM 转换期解析为具体 type（站点由调用方收入 variantDynamicSites）。
+  if (!props.variantExpr) {
+    const typeVal = variantToType(props.variant);
+    if (typeVal) {
+      out.push(`type="${typeVal}"`);
+    }
   }
 
   // className 透传：字符串字面量保引号，表达式保花括号
@@ -376,8 +379,20 @@ function extractIconProps(tag) {
   }
   // color 字符串
   props.color = getStringProp(tag, 'color');
-  // variant
-  props.variant = getStringProp(tag, 'variant');
+  // variant：字符串字面量 variant="filled" / 花括号字面量 variant={"filled"} 解包成纯值走 variantToType 查表；
+  // 花括号非字面量 variant={t.variant}/{variant}/{cond?'a':'b'} 记 variantExpr，交 LLM 转换期解析为具体 type
+  //   （脚本不在产物挂 type、不注入映射表——variant→type 是转换期变换，产物写具体值，避免出现映射数据）。
+  const variantBraced = getBracedProp(tag, 'variant');
+  if (variantBraced != null) {
+    const litM = variantBraced.trim().match(/^["']([^"']*)["']$/);
+    if (litM) {
+      props.variant = litM[1];                 // variant={"filled"} → "filled"，走 variantToType 查表
+    } else {
+      props.variantExpr = variantBraced.trim(); // 动态表达式 → 交 LLM 转换期解析（见 buildReplacement/buildDataIconElement）
+    }
+  } else {
+    props.variant = getStringProp(tag, 'variant'); // 字符串字面量 variant="filled"（原逻辑）
+  }
   // className：区分字符串字面量与 {} 表达式
   const clsBraced = getBracedProp(tag, 'className');
   if (clsBraced != null) props.classNameExpr = clsBraced;
@@ -472,8 +487,11 @@ function hasNonLiteralField(text, arrOpenIdx, fieldName) {
 function buildDataIconElement(componentName, props, context) {
   const out = [`iconSize=${sizeSnippet(props, context)}`];
   out.push(props.color ? `iconColor={['${props.color}']}` : `iconColor={['currentcolor']}`);
-  const typeVal = variantToType(props.variant);
-  if (typeVal) out.push(`type="${typeVal}"`);
+  // 动态 variant（props.variantExpr）：不挂 type、不注入映射表，交 LLM 转换期解析为具体 type（站点由调用方收入 variantDynamicSites）。
+  if (!props.variantExpr) {
+    const typeVal = variantToType(props.variant);
+    if (typeVal) out.push(`type="${typeVal}"`);
+  }
   if (props.classNameStr != null) out.push(`className="${props.classNameStr}"`);
   else if (props.classNameExpr != null) out.push(`className={${props.classNameExpr}}`);
   if (props.styleRest) out.push(`style={${props.styleRest}}`);
@@ -938,6 +956,17 @@ function reportConsole(scan, byName) {
       }
     }
   }
+
+  // 动态 variant 站点（源 variant={expr} 非字面量）：脚本已转图标 name 但未挂 type，交 LLM 转换期解析为具体 type
+  const variantDynamic = scan.variantDynamicSites || [];
+  if (variantDynamic.length) {
+    console.log('');
+    console.log(`? 动态 variant（variant={expr}，交 LLM 转换期解析为具体 type="..."；禁丢、禁原样透传 two-tone/circle/square、禁懒惰套映射表——仅真·运行时无静态来源才用查表式）: ${variantDynamic.length} 处`);
+    for (const v of variantDynamic) {
+      console.log(`    ${rel(v.file)}:${v.line}  variant={${v.variantExpr}}  [${v.siteType}]${v.name ? '  name=' + v.name : ''}`);
+      console.log(`      - ${v.tag.trim()}`);
+    }
+  }
 }
 
 function writeJson(scan, byName, outPath) {
@@ -1010,6 +1039,9 @@ function writeJson(scan, byName, outPath) {
   const antdSites = (scan.antdSites || []).map((a) => ({
     file: rel(a.file), line: a.line, local: a.local, imported: a.name, tag: a.tag.trim(),
   }));
+  const variantDynamicSites = (scan.variantDynamicSites || []).map((v) => ({
+    file: rel(v.file), line: v.line, variantExpr: v.variantExpr, name: v.name, siteType: v.siteType, tag: v.tag.trim(),
+  }));
   for (const pw of scan.propWrapperSites || []) {
     for (const ce of pw.callerEdits) {
       const f = rel(ce.file);
@@ -1026,7 +1058,8 @@ function writeJson(scan, byName, outPath) {
       untracedCount: untracedSites.length,
       propWrapperResidualCount: propWrapperResidual.length,
       antdResidualCount: antdSites.length,
-      needsLlmReview: untracedSites.length + propWrapperResidual.length + antdSites.length,
+      variantDynamicCount: variantDynamicSites.length,
+      needsLlmReview: untracedSites.length + propWrapperResidual.length + antdSites.length + variantDynamicSites.length,
     },
     icons,
     ternarySites,
@@ -1036,6 +1069,7 @@ function writeJson(scan, byName, outPath) {
     propWrapperResidual,
     untracedSites,
     antdSites,
+    variantDynamicSites,
     imports: Object.fromEntries(Object.entries(imports).map(([k, v]) => [k, [...v].sort()])),
   };
   fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + '\n', 'utf8');
@@ -1290,6 +1324,7 @@ function main() {
     propWrapperSites: [], // 图标-prop wrapper（自动改写）：调用点 icon= → icon={<IconPlusIc…/>} + 内部 → {icon}
     propWrapperResidual: [], // 安全闸 wrapper（任一调用方不可静态解析）→ 整组交 LLM
     antdSites: [], // @ant-design/icons 残留用法（源已禁用，作兜底）
+    variantDynamicSites: [], // 源 variant={expr} 动态（非字面量）→ 脚本不挂 type，交 LLM 转换期解析为具体 type（禁丢、禁原样透传源词汇、禁懒惰套映射表）
   };
   // byName: sourceName -> { match, sites: [{file,line,original,replacement,offset,tag}] }
   const byName = {};
@@ -1304,6 +1339,20 @@ function main() {
     }
     byName[name].sites.push({ name, file, line, original, replacement, offset, tag });
     scan.totalSites++;
+  }
+
+  // 源 variant={expr}（非字面量）动态站点：脚本不挂 type，记录交 LLM 转换期解析为具体 type（产物避免出现映射表）。
+  // 同一 offset 去重（多次调用 extractIconProps 只记一次）。
+  const _vDynSeen = new Set();
+  function noteVariantDynamic(file, line, offset, tag, props, name, siteType) {
+    if (!props || !props.variantExpr) return;
+    const key = `${file}:${offset}`;
+    if (_vDynSeen.has(key)) return;
+    _vDynSeen.add(key);
+    scan.variantDynamicSites.push({
+      file, line, offset, tag, variantExpr: props.variantExpr,
+      name: name || null, siteType: siteType || 'literal',
+    });
   }
 
   // 处理一处扁平三元 name 调用点：两候选各自直算 + buildReplacement，组装条件渲染替换串。
@@ -1323,6 +1372,7 @@ function main() {
       candidates, replacement,
     });
     scan.totalSites++;
+    noteVariantDynamic(file, line, t.offset, t.tag, props, null, 'ternary');
   }
 
   // 链式/嵌套三元：各字面量分支 leaf 直算 → 自动拼 nested 条件渲染
@@ -1346,6 +1396,7 @@ function main() {
       leafCandidates, replacement,
     });
     scan.totalSites++;
+    noteVariantDynamic(file, line, t.offset, t.tag, props, null, 'ternary-chained');
   }
 
   for (const file of files) {
@@ -1361,6 +1412,7 @@ function main() {
       const replacement = buildReplacement(match, props, context);
       const line = lineOfOffset(text, s.offset);
       addSite(s.name, file, line, s.tag, replacement, s.offset, s.tag);
+      noteVariantDynamic(file, line, s.offset, s.tag, props, s.name, 'literal');
     }
 
     // b. @ant-design/icons 残留用法（源已禁用，作兜底扫描 → residual 交 LLM 手选替换）
@@ -1383,6 +1435,7 @@ function main() {
       const replacement = buildReplacement(match, props, context);
       const line = lineOfOffset(text, l.offset);
       addSite(l.value, file, line, l.tag, replacement, l.offset, l.tag);
+      noteVariantDynamic(file, line, l.offset, l.tag, props, l.value, 'literal');
     }
     for (const t of dyn.ternaryFlat) addTernarySite(t, file, text);
     for (const t of dyn.ternaryChained) addChainedTernarySite(t, file, text);
@@ -1485,6 +1538,7 @@ function main() {
       arrayFile: containerFile, arrayName: containerName, fieldName: site.fieldName, root: site.root,
       directArray: directContainer, mode: 'iconRef', entries: resolved,
     });
+    noteVariantDynamic(site.file, site.line, site.offset, site.tag, props, null, 'data-array-render');
   }
 
   // Phase C：图标-prop wrapper 组件（SoftTag/ToggleRow）。两半耦合改写：
@@ -1537,7 +1591,7 @@ function main() {
           if (!span) continue;
           const propOffset = tagStart + span.offsetRel;
           const callerLine = lineOfOffset(ct, tagStart);
-          const c = { file: cf, line: callerLine, tagStart, propOffset, raw: span.raw };
+          const c = { file: cf, line: callerLine, tagStart, tag, propOffset, raw: span.raw };
           if (span.kind === 'literal') {
             c.kind = 'literal';
             c.value = span.value;
@@ -1630,28 +1684,40 @@ function main() {
       const importSet = new Set();
       let hasConvertCaller = false;
       for (const c of callers) {
+        // variant 取调用方（caller）优先：wrapper 内部 render 常为 <IconPlus name={icon} variant={variant}/>（转发 wrapper prop，
+        // braced 解不出 → 丢 type）。caller <SoftTag icon={x} variant="two-tone"> 的字面量 variant 才是真实值，覆盖进 merged：
+        //   caller 字面量 variant → merged.variant（buildDataIconElement 转 type），清 variantExpr；
+        //   caller 动态 variant → merged.variantExpr（交 LLM），清 variant；
+        //   caller 无 variant → 沿用 wrapper 内部 render 的 variant/variantExpr。
+        // size/color/className/passthrough 不从 caller 合并——它们属内部 render 的图标样式 / 调用方 onClick 等留在 <SoftTag> 上（callerEdit 只换 icon= prop）。
+        const callerProps = extractIconProps(c.tag);
+        const merged = Object.assign({}, wrapperProps);
+        if (callerProps.variant != null) { merged.variant = callerProps.variant; merged.variantExpr = undefined; }
+        else if (callerProps.variantExpr != null) { merged.variantExpr = callerProps.variantExpr; merged.variant = undefined; }
         if (c.kind === 'literal') {
           const mres = byName[c.value] ? byName[c.value].match : resolveLeaf(c.value);
           const comp = mres.componentName;
-          const el = buildDataIconElement(comp, wrapperProps, wrapperContext);
+          const el = buildDataIconElement(comp, merged, wrapperContext);
           callerEdits.push({ file: c.file, offset: c.propOffset, raw: c.raw, repl: `icon={${el}}`, imports: [comp] });
           importSet.add(comp);
           hasConvertCaller = true;
+          noteVariantDynamic(c.file, c.line, c.tagStart, c.tag, merged, c.value, 'wrapper-caller');
         } else if (c.kind === 'ternary') {
           const [aSrc, bSrc] = c.candidates;
           const am = byName[aSrc] ? byName[aSrc].match : resolveLeaf(aSrc);
           const bm = byName[bSrc] ? byName[bSrc].match : resolveLeaf(bSrc);
-          const aEl = buildDataIconElement(am.componentName, wrapperProps, wrapperContext);
-          const bEl = buildDataIconElement(bm.componentName, wrapperProps, wrapperContext);
+          const aEl = buildDataIconElement(am.componentName, merged, wrapperContext);
+          const bEl = buildDataIconElement(bm.componentName, merged, wrapperContext);
           callerEdits.push({ file: c.file, offset: c.propOffset, raw: c.raw, repl: `icon={${c.cond} ? ${aEl} : ${bEl}}`, imports: [am.componentName, bm.componentName] });
           importSet.add(am.componentName); importSet.add(bm.componentName);
           hasConvertCaller = true;
+          noteVariantDynamic(c.file, c.line, c.tagStart, c.tag, merged, null, 'wrapper-caller');
         } else if (c.kind === 'member') {
           const containerText = textCache.get(c.decl.containerFile);
           const fnExtract = c.containerKind === 'array' ? extractDataIconFields : extractObjectIconFields;
           const entries = fnExtract(containerText, c.decl.containerOpenIdx, c.fieldName).map((e) => {
             const mres = byName[e.value] ? byName[e.value].match : resolveLeaf(e.value);
-            const element = `${c.fieldName}: ${buildDataIconElement(mres.componentName, wrapperProps, wrapperContext)}`;
+            const element = `${c.fieldName}: ${buildDataIconElement(mres.componentName, merged, wrapperContext)}`;
             return { value: e.value, offset: e.offset, raw: e.raw, componentName: mres.componentName, element };
           });
           scan.dataIconSites.push({
@@ -1661,6 +1727,7 @@ function main() {
             mode: 'element', entries,
           });
           hasConvertCaller = true;
+          noteVariantDynamic(c.file, c.line, c.tagStart, c.tag, merged, null, 'wrapper-caller-member');
         }
       }
       if (!hasConvertCaller) continue;
@@ -1687,8 +1754,9 @@ function main() {
   if (opts.apply) {
     applyRewrites(scan, byName, srcDir);
     const residualCount = (scan.untracedSites || []).length + (scan.propWrapperResidual || []).length + (scan.antdSites || []).length;
-    if (residualCount) {
-      console.log(`\n[match-icons] --apply 完成；residual ${residualCount} 处交 LLM 手工（残留 <IconPlus name> = check-icon-plus 硬 FAIL）。`);
+    const variantDynCount = (scan.variantDynamicSites || []).length;
+    if (residualCount || variantDynCount) {
+      console.log(`\n[match-icons] --apply 完成；residual ${residualCount} 处交 LLM 手工（残留 <IconPlus name> = check-icon-plus 硬 FAIL）${variantDynCount ? `；动态 variant ${variantDynCount} 处交 LLM 转换期解析为具体 type（VARIANT_TYPE_LOST 兜底）` : ''}。`);
     } else {
       console.log('\n[match-icons] --apply 完成；residual 0 处（全部 <IconPlus name> 已转静态 import）。');
     }

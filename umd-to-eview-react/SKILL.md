@@ -219,7 +219,7 @@ skill 目录：<skill目录>
    **【压倒性首则】IconPlus 组件名一律由 normalizeIconPlusName 公式直算，无条件权威**：不论源 name 是 `ic_...` 形式还是关键词形式（`user`/`setting-network`/任何形态），一律 `normalizeIconPlusName(name)` 直算落组件名——**不判 name 形态、不做语义比对、不臆造名、不判断公式产出对不对、不用任何"兜底名/语义近义名"替代**。公式产出即权威名，AI 无权二次校验或改写。链式/嵌套三元含不可解析分支与未追源标识符 → residual。
 2. residual 逐条按 <skill目录>/references/components/Icon.md §residual 处理（**闭合集追源两半同改转静态 import——名仍走 normalizeIconPlusName 公式直算，禁止语义手选** / @ant-design/icons 残留按 Icon.md antd 段收口处理）；残留 <IconPlus name> 站点即未转换缺陷。**residual 里凡能拿到 name 字符串的站点（任何形态）一律公式直算，禁止语义手选**；遇源码无 name 字符串的极端情形（后端运行时字段）→ 报 untraced 交用户，AI 不落名。
 3. 收尾两跑：
-   - node <skill目录>/scripts/check-icon-plus.cjs <目标工程根>（拦残留 <IconPlus name> / PROP_DROPPED_ON_ICON_REWRITE 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色 / PLACEHOLDER_PRESENT 占位名出现）
+   - node <skill目录>/scripts/check-icon-plus.cjs <目标工程根>（拦残留 <IconPlus name> / PROP_DROPPED_ON_ICON_REWRITE 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色 / PLACEHOLDER_PRESENT 占位名出现 / INVALID_TYPE 非法 type 值 / VARIANT_TYPE_LOST 源带 variant 但产物缺 type / MAP_TABLE_PRESENT 软警告——产物出现 VARIANT_TO_TYPE 映射表）
    - residual 手改后必跑 node <skill目录>/scripts/check-jsx-extension.cjs <目标工程根> --fix 自净（residual 手改注入 .js/.ts 的 JSX，match-icons 的 renameJsxFiles 覆盖不到）
 4. 禁动范围：只处理 <IconPlus name> 站点、@ant-design/icons 导入、按 Icon.md 剥「纯图标 Button/IconButton 外壳」（props 原样搬到新 <IconPlusIc*>）、CSS-mask <Icon src> SVG 站点原样保留不动——除此之外不改任何 antd 组件导入与 JSX 标签（组件替换是后续 6b 步骤的工作）
 
@@ -288,7 +288,7 @@ skill 目录：<skill目录>
 17. `check-group-jsx.cjs`（**硬 FAIL**——`<Checkbox.Group>`/`<Radio.Group>` 残留）
 18. `check-divmessage.cjs`（**硬 FAIL**——type 非 `{default/success/error/warn}` 枚举 + 命令式 `message.xxx()` 残留）
 19. `check-select-form.cjs`（**硬 FAIL**——Select 系形态错配）
-20. `check-icon-plus.cjs`（**硬 FAIL**——残留 `<IconPlus name>` 未转 / 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色 / PLACEHOLDER_PRESENT 占位名出现）
+20. `check-icon-plus.cjs`（**硬 FAIL**——残留 `<IconPlus name>` 未转 / 丢 handler props / TERNARY_WRAP_LOST / ICONCOLOR_STRING 字符串颜色 / PLACEHOLDER_PRESENT 占位名出现 / INVALID_TYPE 非法 type 值 / VARIANT_TYPE_LOST 源带 variant 但产物缺 type；**另含 MAP_TABLE_PRESENT 软警告**——产物出现 `VARIANT_TO_TYPE` 映射表，复核是否确为真·运行时特殊情况，不阻断 PASS）
 21. `check-jsx-extension.cjs`（**硬 FAIL**——`.js`/`.ts` 承载 JSX；命中可 `--fix` 自动改名 + 修引用后重跑）
 22. `check-datepicker-format.cjs`（硬 FAIL + advisory——FORMAT_INVALID / RANGE_TYPE_INVALID / ANTD_PROP_RESIDUE）
 
