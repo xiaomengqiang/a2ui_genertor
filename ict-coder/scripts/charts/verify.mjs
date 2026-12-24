@@ -29,12 +29,12 @@ export async function runSpecCheck() {
     ["BarChart（横向柱）", "BarChart", { yAxis: { type: "category", data: ["华东", "华南", "华北"] }, xAxis: { name: "万元" }, series: [{ name: "营收", data: [320, 260, 190] }] }],
     ["BarChart（双轴柱线）", "BarChart", { xAxis: { data: ["Q1", "Q2", "Q3"] }, yAxis: [{ name: "营收" }, { name: "增速%" }], series: [{ name: "营收", type: "bar", data: [120, 180, 210] }, { name: "增速", type: "line", yAxisIndex: 1, data: [12, 18, 22] }] }],
     ["BarChart（极坐标环柱）", "BarChart", { polar: {}, angleAxis: { data: ["00", "06", "12", "18"] }, series: [{ coordinateSystem: "polar", name: "热度", data: [30, 80, 65, 95] }] }],
-    ["LineChart（面积折线）", "LineChart", { xAxis: { data: ["Mon", "Tue", "Wed"] }, yAxis: { name: "QPS" }, series: [{ name: "流量", data: [320, 480, 410], areaStyle: {} }] }],
+    ["LineChart（面积折线）", "LineChart", { legend: { bottom: 0, left: "center" }, xAxis: { data: ["Mon", "Tue", "Wed"] }, yAxis: { name: "QPS" }, series: [{ name: "流量", data: [320, 480, 410], areaStyle: {} }] }],
     ["LineChart（迷你折线）", "LineChart", { mini: true, xAxis: { data: ["W1", "W2", "W3"] }, series: [{ name: "趋势", data: [2400, 2520, 2680] }] }],
-    ["PieChart（环状图）", "PieChart", { title: { text: "100", subtext: "总计" }, series: [{ type: "pie", radius: ["45%", "70%"], data: [{ name: "A", value: 60 }, { name: "B", value: 40 }] }] }],
+    ["PieChart（环状图）", "PieChart", { legend: {}, title: { text: "100", subtext: "总计" }, series: [{ type: "pie", radius: ["45%", "70%"], data: [{ name: "A", value: 60 }, { name: "B", value: 40 }] }] }],
     ["PieChart（玫瑰图）", "PieChart", { series: [{ type: "pie", roseType: "radius", data: [{ name: "A", value: 40 }, { name: "B", value: 30 }, { name: "C", value: 20 }] }] }],
     ["PieChart（多重圆环）", "PieChart", { series: [{ type: "pie", data: [{ name: "内A", value: 50 }, { name: "内B", value: 50 }] }, { type: "pie", data: [{ name: "外A", value: 70 }, { name: "外B", value: 30 }] }] }],
-    ["RadarChart（多维雷达）", "RadarChart", { radar: { indicator: [{ name: "性能", max: 100 }, { name: "安全", max: 100 }, { name: "可用性", max: 100 }] }, series: [{ name: "评分", data: [{ name: "本周期", value: [88, 92, 95] }] }] }],
+    ["RadarChart（多维雷达）", "RadarChart", { legend: {}, radar: { indicator: [{ name: "性能", max: 100 }, { name: "安全", max: 100 }, { name: "可用性", max: 100 }] }, series: [{ name: "评分", data: [{ name: "本周期", value: [88, 92, 95] }] }] }],
     ["GaugeChart（仪表盘）", "GaugeChart", { series: [{ type: "gauge", min: 0, max: 100, data: [{ value: 76, name: "完成率" }] }] }],
     ["GaugeChart（中心主副标题）", "GaugeChart", { title: { text: "96.6%", subtext: "目标完成度" }, series: [{ type: "gauge", min: 0, max: 100, data: [{ value: 96.6, name: "目标完成度" }] }] }],
     ["ProcessChart（进度图）", "ProcessChart", { xAxis: { max: 100 }, series: [{ type: "bar", data: [{ name: "CPU", value: 72 }, { name: "内存", value: 58 }] }] }],
@@ -55,11 +55,57 @@ export async function runSpecCheck() {
         const titles = res.option?.title;
         const okDual = Array.isArray(titles) && titles.length === 2
           && titles[0]?.text === "季度销量"
+          && titles[0]?.left === "center"
+          && titles[0]?.top === 0
           && titles[1]?.text === "万元"
+          && titles[1]?.left === 0
+          && titles[1]?.top === 0
           && titles[1]?.textStyle?.fontSize === 12;
         if (!okDual) {
           failCount++;
-          console.error(`FAIL  ${label} [${theme}]: expected dual title array, got ${JSON.stringify(titles)}`);
+          console.error(`FAIL  ${label} [${theme}]: expected centered main title + top-left unit title, got ${JSON.stringify(titles)}`);
+        }
+      }
+      if (label === "BarChart（基础竖柱）" && res.option?.series?.[0]?.barWidth !== 16) {
+        failCount++;
+        console.error(`FAIL  ${label} [${theme}]: expected default barWidth 16, got ${res.option?.series?.[0]?.barWidth}`);
+      }
+      if (label === "BarChart（横向柱）") {
+        const x0 = Array.isArray(res.option?.xAxis) ? res.option.xAxis[0] : res.option?.xAxis;
+        if (x0?.name !== "万元" || x0?.nameLocation !== "end" || !(res.option?.grid?.right >= 30) || res.option?.grid?.top !== 2 || x0?.axisLabel?.alignMaxLabel !== "right") {
+          failCount++;
+          console.error(`FAIL  ${label} [${theme}]: expected horizontal xAxis.name aligned with axis, grid.right>=30, grid.top=2 & alignMaxLabel='right', got xAxis=${JSON.stringify(x0)} grid=${JSON.stringify(res.option?.grid)}`);
+        }
+      }
+      if (label === "LineChart（面积折线）") {
+        const leg = res.option?.legend;
+        if (leg?.icon !== "rect" || leg?.itemWidth !== 12 || leg?.itemHeight !== 2 || leg?.top !== 2 || leg?.right !== 6 || leg?.left !== "auto" || leg?.bottom !== "auto") {
+          failCount++;
+          console.error(`FAIL  ${label} [${theme}]: expected top-right rect (12x2) legend, got ${JSON.stringify(leg)}`);
+        }
+      }
+      if ((label === "PieChart（环状图）" || label === "RadarChart（多维雷达）") && res.option?.legend?.icon !== "circle") {
+        failCount++;
+        console.error(`FAIL  ${label} [${theme}]: expected legend icon 'circle', got ${res.option?.legend?.icon}`);
+      }
+      if (label === "BarChart（双轴柱线）") {
+        const lData = res.option?.legend?.data || [];
+        const barLeg = lData.find((d) => d && d.name === "营收");
+        const lineLeg = lData.find((d) => d && d.name === "增速");
+        if (barLeg?.icon !== "circle" || !String(lineLeg?.icon || "").startsWith("path://")) {
+          failCount++;
+          console.error(`FAIL  ${label} [${theme}]: expected mixed bar=circle/line=path legend, got ${JSON.stringify(lData)}`);
+        }
+        const titles = res.option?.title;
+        const gridRight = res.option?.grid?.right ?? 2;
+        const okDualY = Array.isArray(titles) && titles.length === 2
+          && titles[0]?.text === "营收"
+          && titles[1]?.text === "增速%"
+          && titles[1]?.right === gridRight
+          && res.option?.yAxis?.[1]?.name === "";
+        if (!okDualY) {
+          failCount++;
+          console.error(`FAIL  ${label} [${theme}]: expected dual yAxis titles with right=${gridRight}, got title=${JSON.stringify(titles)}`);
         }
       }
     }
@@ -218,9 +264,10 @@ export async function runBrowserChartCheck(ROOT) {
     "      if (!(innerR > 0)) return;",
     '      var center = Array.isArray(s0.center) ? s0.center : ["50%", "50%"];',
     "      var cx = toPx(center[0], r.width), cy = toPx(center[1], r.height);",
-    '      var targets = [t0.text, t0.subtext].filter(function (v) { return typeof v === "string" && v.trim(); });',
+    '      var stripRich = function (v) { return String(v || "").replace(/\\{[A-Za-z0-9_]+\\|([^}]*)\\}/g, "$1").trim(); };',
+    '      var targets = [t0.text, t0.subtext].map(stripRich).filter(function (v) { return Boolean(v); });',
     "      if (!targets.length) return;",
-    '      var nodes = Array.prototype.slice.call(svg.querySelectorAll("text")).filter(function (n) { return targets.indexOf((n.textContent || "").trim()) !== -1; });',
+    '      var nodes = Array.prototype.slice.call(svg.querySelectorAll("text")).filter(function (n) { var txt = (n.textContent || "").trim(); return targets.indexOf(txt) !== -1 || targets.some(function (tg) { return txt && tg.indexOf(txt) !== -1; }); });',
     "      if (!nodes.length) return;",
     "      var box = nodes.reduce(function (acc, n) { var b = n.getBoundingClientRect(); return { l: Math.min(acc.l, b.left - r.left), r: Math.max(acc.r, b.right - r.left), t: Math.min(acc.t, b.top - r.top), b: Math.max(acc.b, b.bottom - r.top) }; }, { l: 1e9, r: -1e9, t: 1e9, b: -1e9 });",
     "      var tx = (box.l + box.r) / 2, ty = (box.t + box.b) / 2, tw = box.r - box.l;",

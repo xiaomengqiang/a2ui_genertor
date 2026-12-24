@@ -42,8 +42,8 @@ export function getStrongSpec(t) {
 export function getWeakSpec(t) {
   return {
     series: {
-      // 不设置 barWidth：交给 ECharts 在 [barMinWidth, barMaxWidth] 区间内
-      // 按系列数与容器宽度自适应，避免多系列/窄容器时柱宽被锁死。
+      // 柱状图默认柱宽 16（用户显式传入 barWidth 时保留用户值）
+      barWidth: t.barWidth,
       barGap: '25%',
       barMaxWidth: t.barMaxWidth,
       barMinWidth: t.barMinWidth,
@@ -90,12 +90,6 @@ function isHorizontal(option) {
 export function postProcess(option, t) {
   applyTooltipFormatter(option, t);
   applyYAxisNameToTitle(option);
-  // 柱状图图例图标统一为圆点（折线图保留 ECharts 默认线型图标）
-  if (option.legend) {
-    option.legend.icon = 'circle';
-    option.legend.itemWidth = t.legendCircleItemSize;
-    option.legend.itemHeight = t.legendCircleItemSize;
-  }
   if (!option.series || !Array.isArray(option.series)) return;
 
   const horizontal = isHorizontal(option);

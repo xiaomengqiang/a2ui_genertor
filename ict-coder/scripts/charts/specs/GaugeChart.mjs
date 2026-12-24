@@ -229,7 +229,7 @@ export function postProcess(option, t, ctx = {}) {
     }
   });
 
-  // ---- option.title 中心主副标题：与环形圆盘图保持完全一致的字号/行高/居中规则 ----
+  // ---- option.title 中心主副标题：字号/粗细/单位样式/4px 间隙与 detail.rich 形态完全一致 ----
   const firstGauge = option.series.find((s) => s && s.type === 'gauge');
   if (firstGauge && option.title && !Array.isArray(option.title) && option.title.show !== false
     && (option.title.text || option.title.subtext)) {
@@ -241,6 +241,49 @@ export function postProcess(option, t, ctx = {}) {
         : t.barWidth);
     const innerR = outerR !== null && outerR > barW ? outerR - barW : null;
     applyCenterTitleLayout(option, firstGauge.center || ['50%', '50%'], innerR, ctx, 4);
+
+    // 对齐 detail.rich：主数字加粗、紧贴行高；若为「数值+单位」形态则拆为 {value|...}{unit|...} 保持单位副字号底对齐
+    const ts = option.title.textStyle || (option.title.textStyle = {});
+    const ss = option.title.subtextStyle || (option.title.subtextStyle = {});
+    const mainSize = ts.fontSize || 24;
+    const subSize = ss.fontSize || 12;
+    ts.fontWeight = 'bolder';
+    ts.lineHeight = mainSize;
+    ss.lineHeight = subSize;
+    if (typeof option.title.text === 'string' && !/\{value\|/.test(option.title.text)) {
+      const m = /^([+-]?\d[\d,]*(?:\.\d+)?)\s*([^\d\s].*)$/.exec(option.title.text.trim());
+      if (m) {
+        const unitBottomPad = Math.max(2, Math.round((mainSize - subSize) * 0.15));
+        option.title.text = `{value|${m[1]}}{unit|${m[2]}}`;
+        ts.rich = {
+          value: {
+            color: t.colorCenterValue,
+            fontSize: mainSize,
+            lineHeight: mainSize,
+            fontWeight: 'bolder',
+            verticalAlign: 'bottom',
+            padding: [0, 0, 0, 0],
+          },
+          unit: {
+            color: t.colorCenterUnit,
+            fontSize: subSize,
+            verticalAlign: 'bottom',
+            padding: [0, 0, unitBottomPad, 2],
+          },
+        };
+      }
+    }
+    // 行高紧贴后按新高度重算垂直居中 top
+    if (typeof ctx.height === 'number' && ctx.height > 0 && option.title.textVerticalAlign === 'top') {
+      const cyRaw = (firstGauge.center || ['50%', '50%'])[1];
+      const cy = typeof cyRaw === 'string' && cyRaw.includes('%') ? (parseFloat(cyRaw) / 100) * ctx.height : Number(cyRaw);
+      if (Number.isFinite(cy)) {
+        const hasMain = Boolean(option.title.text);
+        const hasSub = Boolean(option.title.subtext);
+        const textH = (hasMain ? mainSize : 0) + (hasSub ? subSize : 0) + (hasMain && hasSub ? 4 : 0);
+        option.title.top = Math.round((cy - textH / 2) * 10) / 10;
+      }
+    }
     // 已使用 option.title 表达中心主副标题时，默认关闭 detail 避免中心文本重叠
     if (firstGauge.detail && firstGauge.detail.show === undefined) {
       firstGauge.detail.show = false;

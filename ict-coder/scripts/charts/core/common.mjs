@@ -99,6 +99,7 @@ export function getConditionalStrongSpec(t, isPolar = false) {
       top: 2,
       right: 6,
       left: 'auto',
+      bottom: 'auto',
       textStyle: {
         color: t.colorLegendName,
         fontSize: t.subtextFontSize,
@@ -113,6 +114,7 @@ export function getConditionalStrongSpec(t, isPolar = false) {
       borderWidth: t.borderWidthNone,
       itemStyle: {
         borderWidth: t.borderWidthNone,
+        opacity: 1,
       },
       pageTextStyle: {
         color: t.colorLabel,
@@ -212,9 +214,9 @@ export function getConditionalStrongSpec(t, isPolar = false) {
         fontSize: t.centerNameFontSize,
       },
     } : {
-      // 位置强规范：[20, 0, 0, left]，left 与 grid.left 对齐（grid.left = 2）
-      top: 20,
-      left: 2,
+      // 主标题位置强规范：顶部居中，不与左侧 yAxis.name 及右上角图例重合
+      top: 0,
+      left: 'center',
       itemGap: t.centerTitleSpace,
       textStyle: {
         color: t.colorTitle,
@@ -229,82 +231,132 @@ export function getConditionalStrongSpec(t, isPolar = false) {
 }
 
 /**
- * 折线图/柱状图：yAxis.name 转化为 title
+ * 折线图/柱状图：轴 name 转化为 title
  *
- * 规则：当 yAxis（横向柱图为 xAxis）存在 name 时，将该 name 转化为轴单位 title（复用轴 nameTextStyle，字号 12），
- * 并清空轴 name（避免重复显示）：
- * - 若 option.title 无 text：直接生成单个 title（top=0 / left=0 / padding=[2, 0, 0, grid.left]）；
- * - 若 option.title 已有主标题（单对象或数组）：保留原有 title，将轴 name 转为另一个 title 合并为数组，
- *   自动置于主标题下方并抬高 grid.top 避免重叠。
+ * 规则：将轴 name 转化为轴单位 title（复用轴 nameTextStyle，字号 12），并清空轴 name（避免重复显示）：
+ * - 竖向图（yAxis.name）：放左上角（无主标题 top=0 / left=0；有主标题时转为数组排在主标题下方并抬高 grid.top）；
+ * - 横向柱图（yAxis.type === 'category'，优先取 xAxis.name，缺省回退 yAxis.name）：放右下角
+ *   （right=grid.right / bottom=0 / top='auto' / left='auto'，并抬高 grid.bottom 避免与刻度重叠；有主标题时同样转为数组）。
  *
  * @param {object} option 已经过强规范覆盖后的 option（grid 已就位）
  */
 export function applyYAxisNameToTitle(option) {
   const isObj = (v) => Object.prototype.toString.call(v) === '[object Object]';
+  const hasName = (ax) => isObj(ax) && typeof ax.name === 'string' && ax.name.trim().length > 0;
   const yAxis = Array.isArray(option.yAxis) ? option.yAxis[0] : option.yAxis;
   const xAxis = Array.isArray(option.xAxis) ? option.xAxis[0] : option.xAxis;
-  // 横向柱图（yAxis 为类目轴、xAxis 为值轴）时迁移 xAxis.name，避免被 grid.right: 2 裁切在视口外
   const isHorizontal = isObj(yAxis) && yAxis.type === 'category';
-  const targetAxis = isHorizontal ? xAxis : yAxis;
-  if (!isObj(targetAxis) || typeof targetAxis.name !== 'string' || !targetAxis.name.trim()) return;
-
-  const axisName = targetAxis.name.trim();
+  const targetAxis = isHorizontal ? (hasName(xAxis) ? xAxis : yAxis) : yAxis;
   const gridObj = Array.isArray(option.grid) ? option.grid[0] : option.grid;
   const gridLeft = isObj(gridObj) && !isNilLocal(gridObj.left) ? gridObj.left : 2;
-  const unitTextStyle = { ...(isObj(targetAxis.nameTextStyle) ? targetAxis.nameTextStyle : {}) };
-  if (unitTextStyle.color === undefined) unitTextStyle.color = '#777777';
-  if (unitTextStyle.fontSize === undefined) unitTextStyle.fontSize = 12;
-  unitTextStyle.fontWeight = 'normal';
-
+  const gridRight = isObj(gridObj) && !isNilLocal(gridObj.right) ? gridObj.right : 2;
   const existingTitles = Array.isArray(option.title)
     ? option.title.filter((it) => isObj(it) && (it.text || it.subtext))
     : (isObj(option.title) && (option.title.text || option.title.subtext) ? [option.title] : []);
 
-  if (existingTitles.length === 0) {
-    const title = isObj(option.title) ? option.title : {};
-    title.text = axisName;
-    title.top = 0;
-    title.left = 0;
-    title.padding = [2, 0, 0, gridLeft];
-    title.textStyle = unitTextStyle;
-    option.title = title;
-    targetAxis.name = '';
-    return;
-  }
-
-  // 幂等保护：已存在同名 title 时仅清空轴 name，不重复追加
-  if (existingTitles.some((it) => String(it.text || '').trim() === axisName)) {
-    targetAxis.name = '';
-    return;
-  }
-
-  // 计算已有主标题占据的底部位置，将轴单位 title 放在其下方并抬高 grid.top 防止重叠
-  let maxTitleBottom = 0;
-  for (const tItem of existingTitles) {
-    const tTop = typeof tItem.top === 'number' ? tItem.top : 0;
-    const mainFs = (tItem.textStyle && typeof tItem.textStyle.fontSize === 'number') ? tItem.textStyle.fontSize : 20;
-    const subFs = tItem.subtext
-      ? ((tItem.subtextStyle && typeof tItem.subtextStyle.fontSize === 'number') ? tItem.subtextStyle.fontSize : 14)
-      : 0;
-    const gap = tItem.subtext ? (typeof tItem.itemGap === 'number' ? tItem.itemGap : 8) : 0;
-    maxTitleBottom = Math.max(maxTitleBottom, tTop + mainFs + gap + subFs);
-  }
-  const unitTop = Math.round(maxTitleBottom + 8);
-  const axisUnitTitle = {
-    text: axisName,
-    top: unitTop,
-    left: 0,
-    padding: [2, 0, 0, gridLeft],
-    textStyle: unitTextStyle,
+  const hasTitleText = (text) => existingTitles.some((it) => String(it.text || '').trim() === text);
+  const buildUnitTextStyle = (ax) => {
+    const st = { ...(isObj(ax && ax.nameTextStyle) ? ax.nameTextStyle : {}) };
+    if (st.color === undefined) st.color = '#777777';
+    if (st.fontSize === undefined) st.fontSize = 12;
+    st.fontWeight = 'normal';
+    return st;
   };
 
-  option.title = [...existingTitles, axisUnitTitle];
-  if (isObj(gridObj)) {
-    const minGridTop = unitTop + Math.max(24, (unitTextStyle.fontSize || 12) + 14);
+  // 横向柱图：轴名称保留在 xAxis 末端与轴平齐且横排显示，按文字宽度 + nameGap + 2 设置 grid.right 预留位置
+  if (isHorizontal) {
+    if (!hasName(targetAxis)) return;
+    const axisName = targetAxis.name.trim();
+    const unitTextStyle = buildUnitTextStyle(targetAxis);
+    if (hasTitleText(axisName)) {
+      targetAxis.name = '';
+      return;
+    }
+    const fs = unitTextStyle.fontSize || 12;
+    const nameGap = 4;
+    const textW = measureCenterTextWidth(axisName, fs);
+    const labelMargin = (isObj(xAxis) && isObj(xAxis.axisLabel) && typeof xAxis.axisLabel.margin === 'number')
+      ? xAxis.axisLabel.margin
+      : 8;
+    if (isObj(xAxis)) {
+      xAxis.name = axisName;
+      xAxis.nameLocation = 'end';
+      xAxis.nameGap = nameGap;
+      xAxis.nameTextStyle = {
+        ...unitTextStyle,
+        align: 'left',
+        verticalAlign: 'top',
+        padding: [labelMargin, 0, 0, 0],
+      };
+    }
+    if (targetAxis === yAxis && isObj(yAxis)) {
+      yAxis.name = '';
+    }
+    if (isObj(gridObj)) {
+      const minGridRight = Math.ceil(textW) + nameGap + 2;
+      const curGridRight = typeof gridObj.right === 'number' ? gridObj.right : 2;
+      if (curGridRight < minGridRight) gridObj.right = minGridRight;
+    }
+    return;
+  }
+
+  // 竖向图：支持单 Y 轴与双 Y 轴（左侧 yAxis[0].name 放左上，右侧 yAxis[1].name 放右上且 right = grid.right）
+  const rightYAxis = Array.isArray(option.yAxis) && option.yAxis.length >= 2 ? option.yAxis[1] : null;
+  const leftName = hasName(yAxis) ? yAxis.name.trim() : '';
+  const rightName = hasName(rightYAxis) ? rightYAxis.name.trim() : '';
+  if (!leftName && !rightName) return;
+
+  let maxTitleBottom = 0;
+  if (existingTitles.length > 0) {
+    for (const tItem of existingTitles) {
+      const tTop = typeof tItem.top === 'number' ? tItem.top : 0;
+      const mainFs = (tItem.textStyle && typeof tItem.textStyle.fontSize === 'number') ? tItem.textStyle.fontSize : 20;
+      const subFs = tItem.subtext
+        ? ((tItem.subtextStyle && typeof tItem.subtextStyle.fontSize === 'number') ? tItem.subtextStyle.fontSize : 14)
+        : 0;
+      const gap = tItem.subtext ? (typeof tItem.itemGap === 'number' ? tItem.itemGap : 8) : 0;
+      maxTitleBottom = Math.max(maxTitleBottom, tTop + mainFs + gap + subFs);
+    }
+  }
+
+  // 主标题在顶部居中（left: 'center'），轴单位保持在左上/右上（top: 0），互不重合
+  const addedTitles = [];
+  if (leftName) {
+    if (!hasTitleText(leftName)) {
+      addedTitles.push({
+        text: leftName,
+        top: 0,
+        left: 0,
+        padding: [2, 0, 0, gridLeft],
+        textStyle: buildUnitTextStyle(yAxis),
+      });
+    }
+    yAxis.name = '';
+  }
+  if (rightName) {
+    if (!hasTitleText(rightName) && !addedTitles.some((it) => it.text === rightName)) {
+      addedTitles.push({
+        text: rightName,
+        top: 0,
+        left: 'auto',
+        right: gridRight,
+        padding: [2, 0, 0, 0],
+        textStyle: buildUnitTextStyle(rightYAxis),
+      });
+    }
+    rightYAxis.name = '';
+  }
+
+  if (addedTitles.length === 0) return;
+
+  const allTitles = [...existingTitles, ...addedTitles];
+  option.title = allTitles.length === 1 ? allTitles[0] : allTitles;
+
+  if (existingTitles.length > 0 && isObj(gridObj)) {
+    const minGridTop = Math.round(maxTitleBottom + 12);
     const curGridTop = typeof gridObj.top === 'number' ? gridObj.top : 32;
     if (curGridTop < minGridTop) gridObj.top = minGridTop;
   }
-  targetAxis.name = '';
 }
 
 function isNilLocal(v) { return v === null || v === undefined; }
@@ -517,5 +569,113 @@ export function applyCenterTitleLayout(option, center, innerR, ctx = {}, itemGap
     option.title.textAlign = 'center';
     option.title.top = cyRaw === '50%' ? 'middle' : cyRaw;
     option.title.textVerticalAlign = 'middle';
+  }
+}
+
+const LINE_LEGEND_ICON = 'path://M0,0 L12,0 L12,2 L0,2 Z';
+
+/**
+ * 统一图例图标规范：默认圆点（circle），折线系列（type === 'line'）为线
+ * - 纯折线：icon: 'rect'，itemWidth: 12，itemHeight: 2
+ * - 纯非折线（柱/饼/雷达/散点等）：icon: 'circle'，itemWidth: 8，itemHeight: 8
+ * - 柱线混合：默认圆点（12×8），legend.data 中折线项单独指定线型图标
+ */
+export function applyLegendIconSpec(option, t) {
+  if (!option || !option.legend || typeof option.legend !== 'object') return;
+  const legends = Array.isArray(option.legend) ? option.legend : [option.legend];
+  const seriesList = Array.isArray(option.series) ? option.series.filter((s) => s && typeof s === 'object') : [];
+  const namedSeries = seriesList.filter((s) => s.name !== undefined && s.name !== '');
+  const lineNames = new Set(namedSeries.filter((s) => s.type === 'line').map((s) => String(s.name)));
+  const hasLine = seriesList.some((s) => s.type === 'line');
+  const hasNonLine = seriesList.some((s) => s.type !== 'line');
+
+  const lineW = (t && t.legendItemSize ? t.legendItemSize : 2) * 6;
+  const lineH = t && t.legendItemSize ? t.legendItemSize : 2;
+  const dotSize = t && t.legendCircleItemSize ? t.legendCircleItemSize : 8;
+  const isCartesian = Boolean(option.xAxis || option.yAxis) && !option.polar && !option.radar;
+  const titleArr = Array.isArray(option.title) ? option.title : (option.title ? [option.title] : []);
+  const hasTopRightTitle = titleArr.some(
+    (it) => it && typeof it === 'object' && it.show !== false && (it.text || it.subtext)
+      && it.right !== undefined && it.right !== 'auto' && it.top !== 'auto'
+  );
+
+  for (const leg of legends) {
+    if (!leg || leg.show === false) continue;
+    // 防止折线系列 series.itemStyle.opacity: 0 继承到图例导致 rect / path 线型图例隐身
+    leg.itemStyle = { ...(leg.itemStyle || {}), opacity: 1 };
+    // 直角坐标系图例默认置于右上角（若右侧已有双 Y 轴单位标题占用右上角，则水平居中防重叠）
+    if (isCartesian) {
+      leg.top = 2;
+      leg.right = hasTopRightTitle ? 'auto' : 6;
+      leg.left = hasTopRightTitle ? 'center' : 'auto';
+      leg.bottom = 'auto';
+      leg.orient = 'horizontal';
+    }
+    if (hasLine && !hasNonLine) {
+      leg.icon = 'rect';
+      leg.itemWidth = lineW;
+      leg.itemHeight = lineH;
+      if (Array.isArray(leg.data)) {
+        leg.data = leg.data.map((d) => (d && typeof d === 'object' ? { ...d, icon: 'rect' } : d));
+      }
+    } else if (hasLine && hasNonLine) {
+      leg.icon = 'circle';
+      leg.itemWidth = lineW;
+      leg.itemHeight = dotSize;
+      const baseData = Array.isArray(leg.data) && leg.data.length
+        ? leg.data
+        : namedSeries.map((s) => String(s.name));
+      if (baseData.length) {
+        leg.data = baseData.map((d) => {
+          const name = typeof d === 'object' && d !== null ? String(d.name ?? '') : String(d);
+          const isLineItem = lineNames.has(name);
+          const icon = isLineItem ? LINE_LEGEND_ICON : 'circle';
+          return typeof d === 'object' && d !== null ? { ...d, icon } : { name, icon };
+        });
+      }
+    } else {
+      leg.icon = 'circle';
+      leg.itemWidth = dotSize;
+      leg.itemHeight = dotSize;
+    }
+  }
+}
+
+/**
+ * 直角坐标系 grid.top 紧凑规则：
+ * 当顶部既无可见图例、也无顶部标题（横向柱状图的轴单位已移至右下角，不占顶部空间）时，
+ * grid.top 收紧为 2，消除顶部空白。
+ */
+export function applyCartesianGridTop(option) {
+  if (!option || typeof option !== 'object') return;
+  const isCartesian = Boolean(option.xAxis || option.yAxis) && !option.polar && !option.radar;
+  if (!isCartesian || !option.grid) return;
+  const grids = Array.isArray(option.grid) ? option.grid : [option.grid];
+
+  const legends = Array.isArray(option.legend) ? option.legend : (option.legend ? [option.legend] : []);
+  const hasVisibleLegend = legends.some((l) => l && typeof l === 'object' && l.show !== false);
+
+  const titles = Array.isArray(option.title) ? option.title : (option.title ? [option.title] : []);
+  const hasTopTitle = titles.some(
+    (t) => t && typeof t === 'object' && t.show !== false && (t.text || t.subtext) && t.top !== 'auto'
+  );
+
+  if (!hasVisibleLegend && !hasTopTitle) {
+    for (const g of grids) {
+      if (g && typeof g === 'object' && (g.top === undefined || g.top === 32)) {
+        g.top = 2;
+      }
+    }
+  }
+
+  // 横向柱状图类（切换 x/y 轴：yAxis 为类目轴、xAxis 为值轴）：xAxis 最后一个刻度标签右对齐，避免在右侧边界被裁切
+  const y0 = Array.isArray(option.yAxis) ? option.yAxis[0] : option.yAxis;
+  if (y0 && typeof y0 === 'object' && y0.type === 'category' && option.xAxis) {
+    const xAxes = Array.isArray(option.xAxis) ? option.xAxis : [option.xAxis];
+    for (const ax of xAxes) {
+      if (!ax || typeof ax !== 'object') continue;
+      if (!ax.axisLabel || typeof ax.axisLabel !== 'object') ax.axisLabel = {};
+      if (ax.axisLabel.alignMaxLabel === undefined) ax.axisLabel.alignMaxLabel = 'right';
+    }
   }
 }

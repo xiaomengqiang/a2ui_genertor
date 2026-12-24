@@ -23,7 +23,7 @@ import { CHART_EXAMPLES, getChartExample } from './cases/catalog.mjs';
  */
 import coreBundle from './core/index.mjs';
 import { getToken } from './core/theme.mjs';
-import { getRectAxisStrongSpec, applyYAxisNameToTitle } from './core/common.mjs';
+import { getRectAxisStrongSpec, applyYAxisNameToTitle, applyLegendIconSpec, applyCartesianGridTop } from './core/common.mjs';
 
 const bundleCache = coreBundle;
 const ALL_CHART_TYPES = bundleCache.CHART_TYPES.slice();
@@ -435,6 +435,8 @@ export async function applyCustomTheme(rawOption, theme = 'light', options = {})
   }
 
   applyYAxisNameToTitle(target);
+  applyLegendIconSpec(target, t);
+  applyCartesianGridTop(target);
 
   return { option: target, warnings };
 }
@@ -1493,10 +1495,12 @@ async function runCli() {
     const barW = (s0.progress && typeof s0.progress.width === 'number' && s0.progress.width > 0) ? s0.progress.width : 16;
     innerR = outerR - barW;
   }
+  const stripRich = (text) => String(text || '').replace(/\{[A-Za-z0-9_]+\|([^}]*)\}/g, '$1');
   const measure = (text, fs) => {
-    if (!text) return 0;
+    const plain = stripRich(text);
+    if (!plain) return 0;
     let w = 0;
-    for (const ch of String(text)) w += ch.charCodeAt(0) > 255 ? fs : fs * 0.55;
+    for (const ch of plain) w += ch.charCodeAt(0) > 255 ? fs : fs * 0.55;
     return w;
   };
   const pick = (text, scale, availW, minFs) => {
@@ -1513,8 +1517,8 @@ async function runCli() {
   const hasSub = Boolean(title.subtext);
   const mainSize = hasMain ? pick(title.text, [48, 32, 24], availW, 12) : 0;
   const subSize = hasSub ? pick(title.subtext, [14, 12], availW, 10) : 0;
-  const mainLineH = hasMain ? Math.round(mainSize * 1.1) : 0;
-  const subLineH = hasSub ? Math.round(subSize * 1.2) : 0;
+  const mainLineH = hasMain ? (isGauge ? mainSize : Math.round(mainSize * 1.1)) : 0;
+  const subLineH = hasSub ? (isGauge ? subSize : Math.round(subSize * 1.2)) : 0;
   const itemGap = typeof title.itemGap === 'number' ? title.itemGap : 0;
   const textH = mainLineH + (subLineH > 0 ? (mainLineH > 0 ? itemGap : 0) + subLineH : 0);
   if (textH <= 0) return;
@@ -1522,7 +1526,16 @@ async function runCli() {
   const top = Math.round((cy - textH / 2) * 10) / 10;
   const left = typeof cxRaw === 'string' && cxRaw.includes('%') ? cxRaw : title.left;
   const patch = { left, top };
-  if (hasMain) patch.textStyle = { fontSize: mainSize, lineHeight: mainLineH };
+  if (hasMain) {
+    patch.textStyle = { fontSize: mainSize, lineHeight: mainLineH };
+    if (title.textStyle && title.textStyle.rich && (title.textStyle.rich.value || title.textStyle.rich.unit)) {
+      const unitBottomPad = Math.max(2, Math.round((mainSize - subSize) * 0.15));
+      patch.textStyle.rich = {
+        value: { fontSize: mainSize, lineHeight: mainLineH },
+        unit: { fontSize: subSize || 12, padding: [0, 0, unitBottomPad, 2] },
+      };
+    }
+  }
   if (hasSub) patch.subtextStyle = { fontSize: subSize, lineHeight: subLineH };
   ecInstance.setOption({ title: patch }, false);
 }`;

@@ -13,13 +13,13 @@ export default {
     },
   },
   legend: {
-    icon: 'circle',
+    icon: 'rect',
     top: 2,
     right: 6,
     left: null,
     itemGap: 16,
     itemWidth: 12,
-    itemHeight: 8,
+    itemHeight: 2,
     textStyle: {
       color: '#777777',
     },

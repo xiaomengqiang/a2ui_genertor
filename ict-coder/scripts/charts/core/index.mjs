@@ -13,6 +13,7 @@
  */
 
 import { getToken } from './theme.mjs';
+import { applyLegendIconSpec, applyCartesianGridTop } from './common.mjs';
 import { getStrongSpec as getBarStrong, getWeakSpec as getBarWeak, postProcess as postProcessBar } from '../specs/BarChart.mjs';
 import { getStrongSpec as getLineStrong, getWeakSpec as getLineWeak, postProcess as postProcessLine } from '../specs/LineChart.mjs';
 import { getStrongSpec as getPieStrong, getWeakSpec as getPieWeak, postProcess as postProcessPie } from '../specs/PieChart.mjs';
@@ -353,6 +354,8 @@ export function applySpec(option, chartType, theme = 'light', ctx = {}) {
   if (chartEntry.postProcess) {
     chartEntry.postProcess(option, t, ctx);
   }
+  applyLegendIconSpec(option, t);
+  applyCartesianGridTop(option);
 
   // -------- 第四步：迷你模式（契约 mini: true）—— 复刻组件 feature/mini/*，最后执行、覆盖前面所有布局 --------
   applyMini(option, chartType);
@@ -458,7 +461,7 @@ const POST_PROCESS_RULES = {
     'yAxis.name 转化为 title：当 yAxis 有 name 且 option.title 无 text 时转为单 title（fontSize:12）；若已有主标题，则将轴 name 转为第二个 title 并以数组形式共存，同时抬高 grid.top 避免重叠，并清空 yAxis.name',
     'borderRadius 动态计算：竖向非堆叠柱顶部圆角 [r,r,0,0]；横向非堆叠柱右侧圆角 [0,r,r,0]；堆叠仅顶层有圆角其余 [0,0,0,0]；负值柱圆角反向（竖向底部 [0,0,r,r] / 横向左侧 [r,0,0,r]）；瀑布堆叠组（同 stack 含透明占位系列）可见悬浮柱四角全圆 [r,r,r,r]；仅当 series 未设 borderRadius 时填入',
     'tooltip formatter：仅当 LLM 未设 formatter 时注入，生成与组件库一致的 HTML 结构（标题 + 图标 + 名称 + 数值）',
-    '图例图标：legend 存在时强制圆点（icon:"circle"），折线图保留默认线型',
+    '图例图标：非折线系列默认圆点（icon:"circle"），折线系列默认线型（纯折线 rect 12×2；柱线混合时折线项单独线型图标）',
     '迷你模式（mini 契约声明，管线最后执行、覆盖以上布局）：grid [1,0,1,0] 且 containLabel:false，图例/标题/tooltip 隐藏，坐标轴隐藏；xAxis.boundaryGap 保持 true，yAxis.max="dataMax"（柱状保留 0 基线）',
   ],
   LineChart: [
