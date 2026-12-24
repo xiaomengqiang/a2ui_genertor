@@ -234,9 +234,10 @@ export const ThemeProvider = ({ children }) => {
     "css": "PASS/ADVISORY_ANNOTATED/FAIL",
     "token-drift": "PASS/ADVISORY_ANNOTATED/FAIL",
     "menu": "PASS/ADVISORY_ANNOTATED/FAIL",
+    "icon-props": "PASS/ADVISORY_ANNOTATED/FAIL",
     "npm-install": "PASS/FAIL/SKIP"
   },
-  "advisoryReviews": { "tableDefaults": [], "css": [], "tokenDrift": [], "menu": [], "wizards": [], "chartOptions": [] },
+  "advisoryReviews": { "tableDefaults": [], "css": [], "tokenDrift": [], "menu": [], "wizards": [], "chartOptions": [], "iconProps": [] },
   "notes": "覆盖范围与 SKIP 原因说明"
 }
 ```
@@ -258,6 +259,7 @@ export const ThemeProvider = ({ children }) => {
 | `check-css.cjs` | 色值漂移（对照 `.umd-conversion.json` 的 `sourceCssColors` 快照，按文件+出现顺序配对）+ `.ev_` 类名 | advisory（须回应） |
 | `check-token-drift.cjs` | token 定义值漂移（对照 `sourceCssTokens`，硬 FAIL）+ 业务 CSS 引用未定义 token（advisory） | 硬 FAIL + advisory |
 | `check-menu.cjs` | eview-ui `Menu` 未传 `selectable`；Accordion data 项 `label`/`key` 残留（应 `title`/`value`）；antd `Menu` items 数组残留 | advisory（须回应） |
+| `check-icon-props.cjs` | 图标 prop 裸路径/裸名赋值——已知 icon prop（`leftIcon`/`rightIcon`/`iconUrl`/`iconLeaf`/`icon`/`dot` 等）被赋裸字符串字面量（`="/uploads/...svg"`、`="ic_..."`、`={"/..."}`），应改 `useIcon(src,{type?,color?,size})`（string 型）或 `<Icon src=.../>`（ReactNode 型）；不报 `useIcon(...)`/`<Icon>`/变量/base64 data: 字符串（合法形态） | advisory（须回应） |
 
 **跳过**：`check-relative-imports.cjs`（步骤 4 已跑，`verification.relativeImports=PASS`；步骤 7 新增 import 同级 `./`、上层 `../` 即可）。
 
@@ -293,4 +295,5 @@ export const ThemeProvider = ({ children }) => {
 - **§4.9 check-css**：对照快照按文件+出现顺序配对，COLOR_DRIFT（改值）/COLOR_ADDED/COLOR_DROPPED → advisory 须回应；`.ev_` 前缀类名 → advisory。自动排除 `src/styles/`（token 层）。
 - **§4.10 check-token-drift**：`sourceCssTokens` 快照里的 token 定义值漂移 → **硬 FAIL**；业务 CSS 引用未定义 token → advisory。
 - **§4.11 check-menu**：`<Menu`（eview-ui）无 `selectable` → advisory；`items={...}` 数组 prop → advisory（eview-ui Menu 无 items，必是残留或笔误）；Accordion `data` 项 `label:`/`key:` 字段 → advisory。
+- **§4.14 check-icon-props**：对应硬约束 8 + [Icon.md](components/Icon.md) 第二类 2×2 矩阵。扫已知 icon prop（`leftIcon`/`rightIcon`/`leftHoverIcon`/`leftDisabledIcon`/`rightHoverIcon`/`rightDisabledIcon`/`iconUrl`/`hoverIconUrl`/`iconLeaf`/`iconLeafArr`/`iconExpanded`/`iconCollapsed`/`splitIcon`/`customIcon`/`headerIcon`/`activeIcon`/`iconActive`/`icon`/`dot`）的 JSX 属性赋值，若值为**裸字符串字面量**（`="..."`/`={"..."}`）且形似图标 src（`.svg`/`.png`/`.jpg`/`.gif` 扩展名、`/uploads/`、`/icons/`、`ic_` 前缀、`/` 或 `.` 开头路径）→ ICON_PROP_BARE_SRC advisory。string 型应 `useIcon(src,{type?,color?,size})`、ReactNode 型应 `<Icon src=.../>`；裸路径在隔离 `<img>` 里 currentColor 解析黑色（暗色不可见、不跟随主题、不可控色）。**不报** `useIcon(...)`/`<Icon>`/`{变量}`/裸 base64 `data:` 字符串（合法形态）。只扫 JSX 属性（`prop=`），不扫对象字面量（`prop:`）。跳过 `src/shared/Icon`。`iconProps` advisory 项不阻断 PASS，须在 `advisoryReviews.iconProps` 逐条回应；空回应视同未检查（FAIL）。
 - **§4.12 check-chart-options**：对应硬约束 9 + [Chart.md](components/Chart.md)。源 Chart 套壳（ict-coder `assets/shared/chart.jsx`）自动 watch `<html>.dark` + 在 `setSimpleOption` 前注入 `theme` + `a2ui: true` + 暗色切换自动 re-render；改 `@nce/eview-react/Chart` 包导入后自动行为整体丢失。检查三类：① 残留 `setSimpleOption(`（源封装未替换为 `@nce/eview-react/Chart` 包导入）→ 硬 FAIL；② 每个 `<Chart option={X}>` 的 X 是否含 `a2ui: true` 与 `theme`——支持内联对象、变量定义（追同文件 `const X={...}`/`useMemo`）、`...chartBase` 聚合展开三种写法，缺则硬 FAIL（CHART_OPTION_MISSING），追不到的外部变量/不可解析 → advisory（CHART_OPTION_EXTERNAL/UNPARSEABLE，须回应）；③ **STATIC_THEME**：`theme` 值是静态字符串字面量（如 `'hdesign-light'`，非 `isDark` 动态派生）→ advisory（暗色切换时图表主题不跟随，应改 `theme: isDark ? 'hdesign-dark' : 'hdesign-light'`，`isDark` 来自 `useApp()`；须回应）。有硬 FAIL → exit 1。推荐 `const chartBase = { a2ui: true, theme: isDark ? 'hdesign-dark' : 'hdesign-light' }` 聚合后展开进各 option（chartBase 引用 isDark 即响应式）。`chartOptions` advisory 项不计 FAIL，但须在 `advisoryReviews.chartOptions` 逐条写明「已修复 / 有意保留（理由）」；空回应视同未检查（FAIL）。
