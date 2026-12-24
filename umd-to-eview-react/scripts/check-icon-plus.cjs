@@ -44,8 +44,16 @@
  *    type="circle"/type="square"/type="two-tone"（原样透传旧产物 / LLM 按旧文档惯性手写）及任何非合法值
  *    ——icon+ 收到非法 type 回落默认态、variant 丢失。
  *
+ * 7. VARIANT_TYPE_LOST：源 <IconPlus> 带 variant 但产物对应 <IconPlusIc*>/<IDENT.Icon> 缺 type（硬 FAIL）。
+ *    读 .umd-conversion.json iconPlusCallSites[*].variant（extract-umd 记录的源 variant 原文）；lined 默认省略跳过。
+ *    字面量 name → normalizeIconPlusName 公式配对产物组件名核对 type；动态 name → 按源文件 basename 兜底。
+ *    variant→type 是转换期查表映射，产物写具体 type="..."（动态 variant 交 LLM 转换期解析；仅真·运行时无静态来源才用查表式）。
+ *
+ * 8. MAP_TABLE_PRESENT（advisory 软警告，不 exit 1）：产物出现 const VARIANT_TO_TYPE / type={VARIANT_TO_TYPE[} 映射数据。
+ *    核心原则：variant→type 在转换期做掉，产物避免出现映射数据（除真·运行时特殊情况）。列出位置供人工复核。
+ *
  * 用法：
- *   node check-icon-plus.cjs <目标工程根>     # 扫描 + 报告；任一违规 exit 1
+ *   node check-icon-plus.cjs <目标工程根>     # 扫描 + 报告；任一硬违规 exit 1（MAP_TABLE_PRESENT 软警告不 exit 1）
  *
  * 说明：
  * - 只递归扫描 <目标工程根>/src/ 下 .js/.jsx/.ts/.tsx；纯静态正则，不执行代码。
@@ -72,6 +80,15 @@ function walk(dir, out) {
     else if (EXTS.has(path.extname(ent.name))) out.push(full);
   }
   return out;
+}
+
+// 复刻 match-icons.cjs normalizeIconPlusName：源 ic_<domain>_<rest> → IconPlusIc* 具名导出名（公式直算）。
+// 用于 VARIANT_TYPE_LOST 按 源 name → 产物组件名 配对核对 type 是否带上。
+function normalizeIconPlusName(rawName) {
+  if (!rawName) return '';
+  const arr = String(rawName).split(/[_\.\s-]/).filter(Boolean);
+  const str = arr.map((seg) => seg.charAt(0).toUpperCase() + seg.slice(1)).join('');
+  return `IconPlus${str}`;
 }
 
 function lineOfOffset(text, offset) {
@@ -393,10 +410,93 @@ function main() {
     }
   }
 
+  // ── 7. VARIANT_TYPE_LOST：源 <IconPlus> 带 variant 但产物对应 <IconPlusIc*>/<IDENT.Icon> 缺 type（硬 FAIL）────
+  // variant→type 是转换期查表映射（match-icons.cjs variantToType），产物应写具体 type="..."（lined 省略）。
+  // 本扫描读 .umd-conversion.json iconPlusCallSites[*].variant（extract-umd 记录的源 variant 原文），
+  // 对带 variant 的源站点核对产物是否带上 type。静态 variant→产物须有 type；动态 variant→交 LLM 解析后亦须有 type。
+  // lined 为默认省略——源 variant==="lined" 时产物无 type 合法，跳过。
+  const variantTypeLost = [];
+  // 先扫一遍产物：compName → 是否有带 type 的站点；文件 basename → 是否有带 type 的图标站点（兜底动态 name）
+  const prodCompHasType = new Map(); // compName → boolean
+  const prodFileBaseHasIconType = new Set(); // basename 集合：该文件有任意 <IconPlusIc*>/<*.Icon> 带 type
+  const IconPlusTagReVtl = /<IconPlusIc[A-Za-z0-9]*\b[\s\S]*?(?:\/>|<\/IconPlusIc[A-Za-z0-9]*>)/g;
+  const MemberIconTagRe = /<[A-Za-z_$][\w$]*\.Icon\b[\s\S]*?\/>/g;
+  const anyTypeRe = /\btype\s*=\s*(?:["']|\{)/;
+  for (const file of files) {
+    if (rel(file).includes('/shared/Icon/')) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const base = path.basename(file);
+    IconPlusTagReVtl.lastIndex = 0;
+    let im;
+    while ((im = IconPlusTagReVtl.exec(text)) !== null) {
+      const tag = im[0];
+      const cn = tag.match(/^<(IconPlusIc[A-Za-z0-9]*)/);
+      if (cn) {
+        if (!prodCompHasType.has(cn[1])) prodCompHasType.set(cn[1], false);
+        if (anyTypeRe.test(tag)) { prodCompHasType.set(cn[1], true); prodFileBaseHasIconType.add(base); }
+      }
+    }
+    MemberIconTagRe.lastIndex = 0;
+    let mm;
+    while ((mm = MemberIconTagRe.exec(text)) !== null) {
+      if (anyTypeRe.test(mm[0])) prodFileBaseHasIconType.add(base);
+    }
+  }
+  for (const site of iconPlusCallSites) {
+    if (!site.variant) continue;
+    // lined 为默认省略，产物无 type 合法，跳过（含字面量 "lined"）
+    if (site.variant === 'lined') continue;
+    if (site.type === 'literal' && site.name) {
+      const comp = normalizeIconPlusName(site.name);
+      if (prodCompHasType.get(comp) !== true) {
+        variantTypeLost.push({
+          file: site.file, line: site.line, name: comp, variant: site.variant,
+          issue: 'VARIANT_TYPE_LOST',
+          detail: `源 <IconPlus> 调用点（${site.file}:${site.line}，name=${site.name}）带 variant=${site.variant}，但产物所有 <${comp}> 站点均无 type——variant→type 转换期映射缺失，variant 丢失。修复：转换期按 variant→type 查表映射写具体 type（two-tone→lined-twotone、circle→round-bg、square→square-bg、filled→filled；lined 默认省略）；动态 variant 须 trace 来源解析为具体 type，仅真·运行时无静态来源才用查表式 type={VARIANT_TO_TYPE[...]}。见 Icon.md prop 映射「variant→type 查表映射」。`,
+        });
+      }
+    } else {
+      // 动态 name（name={t.icon} 等）：按源文件 basename 兜底——产物同 basename 文件无任何带 type 的图标站点则报
+      const base = path.basename(site.file);
+      if (!prodFileBaseHasIconType.has(base)) {
+        variantTypeLost.push({
+          file: site.file, line: site.line, name: site.name || '(动态)', variant: site.variant,
+          issue: 'VARIANT_TYPE_LOST',
+          detail: `源 <IconPlus> 调用点（${site.file}:${site.line}，name=${site.name || '(动态)'}）带 variant=${site.variant}（动态 name），但产物同文件无任何带 type 的 <IconPlusIc*>/<IDENT.Icon> 站点——动态 variant 须转换期 trace 来源解析为具体 type（数据数组字段/常量/三元字面量分支），写入 <IDENT.Icon type="..."/>；仅真·运行时无静态来源才用查表式。见 Icon.md「variant→type 查表映射 / 动态 variant 转换期解析」。`,
+        });
+      }
+    }
+  }
+
+  // ── 8. MAP_TABLE_PRESENT（advisory 软警告）：产物出现映射表数据（const VARIANT_TO_TYPE / type={VARIANT_TO_TYPE[）─
+  // 核心原则：variant→type 在转换期做掉，产物写具体 type 值，除特殊情况（真·运行时 variant）外避免出现映射数据。
+  // 本扫描列出映射表出现位置供人工复核（不 exit 1——特殊情况合法），提示确认是否确为运行时无静态来源。
+  const mapTablePresent = [];
+  const mapConstRe = /\bconst\s+VARIANT_TO_TYPE\s*=/g;
+  const mapUsageRe = /\btype\s*=\s*\{\s*VARIANT_TO_TYPE\s*\[/g;
+  for (const file of files) {
+    if (rel(file).includes('/shared/Icon/')) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const base = path.basename(file);
+    let mc;
+    mapConstRe.lastIndex = 0;
+    while ((mc = mapConstRe.exec(text)) !== null) {
+      const line = lineOfOffset(text, mc.index);
+      mapTablePresent.push({ file: rel(file), line, base, kind: 'const', issue: 'MAP_TABLE_PRESENT',
+        detail: `产物出现 const VARIANT_TO_TYPE = {...} 映射表。核心原则：variant→type 应在转换期解析为具体 type="..."，产物避免出现映射数据。请复核：确认该站点 variant 确为运行时值、无静态来源可追（真·后端下发/用户输入）；若可静态解析（字面量/常量/三元分支/数据数组字段）应改为具体 type="..." 并删除映射表。见 Icon.md「特殊情况参考形态（仅真·运行时用）」。` });
+    }
+    mapUsageRe.lastIndex = 0;
+    while ((mc = mapUsageRe.exec(text)) !== null) {
+      const line = lineOfOffset(text, mc.index);
+      mapTablePresent.push({ file: rel(file), line, base, kind: 'usage', issue: 'MAP_TABLE_PRESENT',
+        detail: `产物出现 type={VARIANT_TO_TYPE[...]} 运行时查表式。核心原则：variant→type 应在转换期解析为具体 type="..."。请复核该站点 variant 是否确为运行时无静态来源；若可静态解析应改为具体 type="..."。见 Icon.md「特殊情况参考形态（仅真·运行时用）」。` });
+    }
+  }
+
   // 报告
   console.log('[check-icon-plus] IconPlus 转换残留 + 改写回归校验报告');
   console.log(`  扫描范围: src/（${files.length} 个文件；<Icon src> SVG 站点合法不报、已排除 src/shared/Icon/）`);
-  console.log(`  RESIDUAL_ICONPLUS: ${residual.length} 处；PROP_DROPPED_ON_ICON_REWRITE: ${propDropped.length} 处；TERNARY_WRAP_LOST: ${ternaryWrapLost.length} 处；ICONCOLOR_STRING: ${iconColorString.length} 处；PLACEHOLDER_PRESENT: ${placeholderPresent.length} 处；INVALID_TYPE: ${invalidType.length} 处`);
+  console.log(`  RESIDUAL_ICONPLUS: ${residual.length} 处；PROP_DROPPED_ON_ICON_REWRITE: ${propDropped.length} 处；TERNARY_WRAP_LOST: ${ternaryWrapLost.length} 处；ICONCOLOR_STRING: ${iconColorString.length} 处；PLACEHOLDER_PRESENT: ${placeholderPresent.length} 处；INVALID_TYPE: ${invalidType.length} 处；VARIANT_TYPE_LOST: ${variantTypeLost.length} 处；MAP_TABLE_PRESENT(软): ${mapTablePresent.length} 处`);
   if (residual.length) {
     console.log('');
     for (const r of residual) {
@@ -439,7 +539,22 @@ function main() {
       console.log(`      ${t.detail}`);
     }
   }
-  if (residual.length || propDropped.length || ternaryWrapLost.length || iconColorString.length || placeholderPresent.length || invalidType.length) {
+  if (variantTypeLost.length) {
+    console.log('');
+    for (const v of variantTypeLost) {
+      console.log(`  ✗ ${v.file}:${v.line}  name=${v.name}  variant=${v.variant}  [${v.issue}]`);
+      console.log(`      ${v.detail}`);
+    }
+  }
+  if (mapTablePresent.length) {
+    console.log('');
+    console.log(`  ⚠ MAP_TABLE_PRESENT（软警告，不致 exit 1；核心原则：产物除真·运行时特殊情况外避免出现映射数据）:`);
+    for (const m of mapTablePresent) {
+      console.log(`  ⚠ ${m.file}:${m.line}  [${m.issue}] (${m.kind})`);
+      console.log(`      ${m.detail}`);
+    }
+  }
+  if (residual.length || propDropped.length || ternaryWrapLost.length || iconColorString.length || placeholderPresent.length || invalidType.length || variantTypeLost.length) {
     console.log('');
     console.log('修复：');
     console.log('  RESIDUAL_ICONPLUS：追源闭集转静态 import；真 OPEN（无 ic_ 名）按业务语义手选真实 IconPlusIc*（禁占位、禁臆造）。');
@@ -448,9 +563,15 @@ function main() {
     console.log('  ICONCOLOR_STRING：iconColor 改成数组形式——彩色 iconColor={[\'#hex\']}；无色继承文字 iconColor={[\'currentcolor\']}（小写），见 Icon.md prop 映射「color→iconColor 恒为数组」。');
     console.log('  PLACEHOLDER_PRESENT：占位名 IconPlusIcPublicTransverseRectangleTemplate 已废弃——跑 node scripts/match-icons.cjs <工程根> --apply，或手工把占位改成公式直算的真实 IconPlusIc* 导出名。');
     console.log('  INVALID_TYPE：type 值不在 icon+ 合法集（lined/filled/lined-twotone/filled-twotone/round-bg/square-bg）——按 variant→type 映射改：two-tone→lined-twotone、circle→round-bg、square→square-bg（lined 默认可省略），见 Icon.md prop 映射「variant→type 查表映射」。');
+    console.log('  VARIANT_TYPE_LOST：源 <IconPlus> 带 variant 但产物对应 <IconPlusIc*>/<IDENT.Icon> 缺 type——转换期按 variant→type 查表映射写具体 type（动态 variant 须 trace 来源解析为具体 type，仅真·运行时无静态来源才用查表式 type={VARIANT_TO_TYPE[...]}），见 Icon.md prop 映射「variant→type 查表映射 / 动态 variant 转换期解析」。');
     process.exit(1);
   } else {
-    console.log('  无残留 <IconPlus name> 站点、无图标改写 props 丢失、无条件式漏包 {}、无 iconColor 字符串、无占位名出现、无非法 type 值——PASS');
+    const soft = mapTablePresent.length;
+    if (soft) {
+      console.log(`  硬检查 PASS；另有 ${soft} 处 MAP_TABLE_PRESENT 软警告（见上，复核是否确为真·运行时特殊情况）`);
+    } else {
+      console.log('  无残留 <IconPlus name> 站点、无图标改写 props 丢失、无条件式漏包 {}、无 iconColor 字符串、无占位名出现、无非法 type 值、无 variant→type 丢失、无映射表数据——PASS');
+    }
   }
 }
 

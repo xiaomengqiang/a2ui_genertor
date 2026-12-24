@@ -526,6 +526,10 @@ function scanIconPlusCallSites() {
       if (interactiveProps.length) {
         site.interactiveProps = interactiveProps;
       }
+      // 记录源 variant 原文（null=无 variant；"filled"=字面量；"{t.variant}"=花括号动态），
+      // 供 check-icon-plus.cjs VARIANT_TYPE_LOST 按 file+name 配对核对产物是否带 type。
+      const vm = tagText.match(/\bvariant\s*=\s*(?:\{([^}]*)\}|["']([^"']*)["'])/);
+      site.variant = vm ? (vm[1] !== undefined ? `{${vm[1].trim()}}` : vm[2]) : null;
       callSites.push(site);
     }
   }

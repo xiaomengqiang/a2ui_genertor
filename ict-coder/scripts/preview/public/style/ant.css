@@ -108,6 +108,11 @@
   padding-right: 1.25rem;
   font-size: var(--font-size-md);
 }
+.ant-btn .ant-btn-icon {
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+}
 .ant-btn.ant-btn-icon-only {
   width: 2rem !important;
   height: 2rem !important;
@@ -3197,10 +3202,16 @@ input.ant-input.ant-input-sm {
   font-size: var(--font-size-md);
   line-height: 1.75rem;
   min-height: initial;
+  display: flex;
+  align-items: center;
 }
 .ant-segmented .ant-segmented-group .ant-segmented-item {
   /* 完全无动效：失去选中时颜色/背景瞬时切换（antd 默认 color 有 0.2s 渐变） */
   transition: none;
+}
+.ant-segmented .ant-segmented-group .ant-segmented-item .ant-segmented-item-icon {
+  display: inline-flex;
+  align-items: center;
 }
 .ant-segmented .ant-segmented-group .ant-segmented-item:not(.ant-segmented-item-disabled):hover {
   color: var(--gray-90);

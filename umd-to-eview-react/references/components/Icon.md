@@ -61,6 +61,23 @@ import { IconPlusIcPublicFiles, IconPlusIcPublicSun, IconPlusIcPublicMoon } from
 | `variant` | `type` | 图标类型，**查表映射（非原样透传）**：ict-coder 源 variant 词汇 `lined`/`filled`/`two-tone`/`circle`/`square`（5 值，见 [umd-structure.md](../umd-structure.md)）≠ icon+ type 词汇 `lined`/`filled`/`lined-twotone`/`filled-twotone`/`round-bg`/`square-bg`（6 值），仅 `lined`/`filled` 同名重合。映射表：`lined`→省略（默认）、`filled`→`filled`、`two-tone`→`lined-twotone`、`circle`→`round-bg`、`square`→`square-bg`。**禁原样透传** `type="circle"`/`type="square"`/`type="two-tone"`（icon+ 无此取值，回落默认态丢 variant）；未登记 variant 回落 `lined`（省略） |
 | `onClick`/`title`/`aria-*`/`style`/`className`/`id`/`data-*` | 原样透传 | 见 §props 硬约束 |
 
+**核心原则（variant→type 在转换期做掉）**：variant→type 映射是**转换期（编译期）查表变换**，产物写**已解析的具体 `type="..."` 值**（`type="round-bg"` 等），**除特殊情况外避免出现映射表数据**——不得在产物里放 `const VARIANT_TO_TYPE = {...}` 查表常量、不得写 `type={VARIANT_TO_TYPE[...]}` 运行时查表式。映射表 `VARIANT_TO_TYPE` 只存在于 `match-icons.cjs` 内部作为转换权威，**不注入产物**。
+
+variant 形态与处理职责：
+
+- **字面量** `variant="filled"` / **花括号字面量** `variant={"circle"}` → `match-icons.cjs --apply` **转换期自动映射**写具体 `type`（花括号字面量先解包再查表；`lined` 省略不挂 `type`）。
+- **wrapper 调用方 variant**（`SoftTag({icon,variant})` 内部 `<IconPlus name={icon} variant={variant}/>`，调用方 `<SoftTag icon={x} variant="two-tone"/>`）→ 脚本按**调用方字面量 variant** 合并解析，每个调用方元素产物出具体 `type="..."`（见 §结构形态段 wrapper 两半）。
+- **动态 variant**（`variant={t.variant}` / `variant={variant}`（非 wrapper 转发）/ `variant={cond?'a':'b'}` / `variant={someVar}` 等非字面量表达式）→ 脚本**不挂 type、不注入映射表**，记入 `variantDynamicSites` 报告交 LLM **转换期解析**：trace variant 来源到静态源（数据数组字段字面量 / 常量传播 / 三元字面量分支）→ 套 variant→type 映射 → 把**具体 `type="..."`** 写入产物。**禁丢**（丢 = `VARIANT_TYPE_LOST` 硬 FAIL）、**禁原样透传** `type="two-tone"`/`circle`/`square`（`INVALID_TYPE` 硬 FAIL）、**禁懒惰套映射表**（仅真·运行时无静态来源才用查表式，见下）。
+
+**特殊情况参考形态（仅真·运行时 variant 用，非默认）**——当 LLM 确认 variant 确为运行时值、无任何静态来源可追（真·后端下发 / 用户输入，极少），方可在产物引入运行时查表（纯 JS 值转换，非 icon+ 组件别名，不违反"react 路径无运行时别名"）：
+
+```js
+const VARIANT_TO_TYPE = { lined: undefined, filled: "filled", "two-tone": "lined-twotone", circle: "round-bg", square: "square-bg" };
+<item.Icon iconSize="1.5rem" iconColor={['currentcolor']} type={VARIANT_TO_TYPE[v]} />
+```
+
+此形态**仅用于真·运行时特殊情况**；凡能在转换期解析的（字面量/常量/三元字面量分支/数据数组字段字面量）一律解析为具体 `type="..."`，**不引入此表**。`check-icon-plus.cjs` 的 `MAP_TABLE_PRESENT` 软警告会列出产物中映射表出现位置，提示人工复核是否确为运行时特殊情况（不阻断 PASS）。
+
 `match-icons.cjs --apply` 自动处理闭集站点（字面量/常量/扁平三元/链式三元/数据数组/对象地图/wrapper 两半），注入 import + 合并去重 + `.js→.jsx`。residual 跨边界站点交 LLM 手改（见 §residual）。
 
 ---
