@@ -10,7 +10,7 @@
  *   - 路径（lucide `/uploads/icons/x.svg`）—— fetch 平 SVG → transform 兜底烘色（fallbackRecolor
  *     替换 currentColor 为解析色）→ base64（string 位隔离 <img> 不再渲染成黑色）
  *
- * - 传 `color`：按指定色烘焙，不随主题变（Button 彩色 status 用：primary 传 '#fff'，
+ * - 传 `color`：按指定色烘焙，不随主题变（Button 彩色 status（primary/risk 固定白文本）必须传 '#fff'，不传则烘 surface 文本色落彩色底=深图标；
  *   light/dark 两套主题都对）。
  * - 不传 `color`：默认跟随主题文本色翻转（on-surface），主题切换瞬时换色、无闪烁。
  *

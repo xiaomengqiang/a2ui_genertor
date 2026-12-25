@@ -108,7 +108,7 @@ index.page.html (~2000 行)
 
 源 `<Icon src>`（lucide）/ `<IconPlus name variant>`（IconPlus）调用点由步骤 7 转（两类统一 `<Icon>`）：
 - **第一类·单独图标调用点**（独立 JSX，直接 ReactNode）：两类都用 `<Icon>`——lucide→`<Icon src="/uploads/icons/x.svg" size="1rem" .../>`（路径改写 `./public/uploads/`→`/uploads/`）；IconPlus→`<Icon src="ic_x" type="filled" color? size? .../>`（`name`→`src`、`variant`→`type` 透传）。
-- **第二类·组件 icon prop 两步判定 2×2 矩阵**（string 位都用 `useIcon`、ReactNode 位都用 `<Icon>`）：string+lucide=`useIcon("/uploads/icons/x.svg", {size, color?})`（`fallbackRecolor` 烘色，主题响应式，不再黑）、string+IconPlus=`useIcon("ic_x", {type:"filled", color?, size?})`（不传 color 跟随主题、Button 彩色 status 传 color 如 primary→`#fff`）、ReactNode+lucide=`<Icon src="/uploads/icons/x.svg" size="1rem"/>`、ReactNode+IconPlus=`<Icon src="ic_x" type="filled"/>`。
+- **第二类·组件 icon prop 两步判定 2×2 矩阵**（string 位都用 `useIcon`、ReactNode 位都用 `<Icon>`）：string+lucide=`useIcon("/uploads/icons/x.svg", {size, color?})`（`fallbackRecolor` 烘色，主题响应式，不再黑）、string+IconPlus=`useIcon("ic_x", {type:"filled", color?, size?})`（不传 color 跟随主题、Button 彩色 status（primary/risk 固定白文本）必须传 color:`'#fff'`（不传则烘 surface 文本色落彩色底=深图标））、ReactNode+lucide=`<Icon src="/uploads/icons/x.svg" size="1rem"/>`、ReactNode+IconPlus=`<Icon src="ic_x" type="filled"/>`。
 
 `useIcon(src, {type, color, size})` 是通用 hook——src 收路径或名（lucide 路径经 `fallbackRecolor` 烘色、IconPlus 名经 transform 烘焙），返回主题响应式 base64 字符串（string 位专用）。interactiveProps 原样透传（`iconCallSites[].interactiveProps` / `iconPlusCallSites[].interactiveProps`）。禁止改用 eview-ui 的 `Icon`/`SvgIcon`/`svg-icons`/`IconButton`（均废弃/禁用）、源 `public/shared/icon(plus)` import（不搬入）、`@hui/icon-plus`、`<IconPlus>`、`useIconUrl`（已删）、`@/shared/SvgIcon`（已并入 `@/shared/Icon`，不再独立存在，导入即 FAIL）。详见硬约束 8 与 [components/Icon.md](components/Icon.md)。
 

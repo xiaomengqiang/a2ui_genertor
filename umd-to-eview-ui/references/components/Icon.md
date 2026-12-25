@@ -46,10 +46,10 @@ import { Icon, useIcon } from '@/shared/Icon';
 
 |  | **lucide**（本地 SVG 路径） | **IconPlus**（图标名，模板+variant） |
 |---|---|---|
-| **string 型 prop**（收路径/base64） | `useIcon("/uploads/icons/x.svg", { size, color? })`（`fallbackRecolor` 烘色 → base64，主题响应式，不再渲染成黑色） | `useIcon("ic_x", { type: "filled", color?, size? })`（transform 烘焙 variant+color → base64；不传 `color` 跟随主题文本色翻转，Button 彩色 status 传 `color` 如 primary→`'#fff'`） |
+| **string 型 prop**（收路径/base64） | `useIcon("/uploads/icons/x.svg", { size, color? })`（`fallbackRecolor` 烘色 → base64，主题响应式，不再渲染成黑色） | `useIcon("ic_x", { type: "filled", color?, size? })`（transform 烘焙 variant+color → base64；不传 `color` 跟随主题文本色翻转，Button 彩色 status（primary/risk 固定白文本）必须传 `color:'#fff'`（不传则烘 surface 文本色落彩色底=深图标）） |
 | **ReactNode 型 prop**（收节点） | `<Icon src="/uploads/icons/x.svg" size="1rem"/>`（CSS-mask，currentColor 继承随主题翻转） | `<Icon src="ic_x" type="filled" color? size?/>`（transform 烘焙 variant+color） |
 
-> **string 型 prop 主题取舍**：`useIcon(src, {color?})` 不传 `color` → 跟随主题文本色翻转（light `#191919`/dark `#DFDFDF`），主题切换瞬时重烘焙无闪烁；Button 彩色 status（primary/risk）传 `color`（primary→`'#fff'`，bg 不翻转，light/dark 两套都对）。lucide string 位用 `useIcon(path)` 烘色后不再黑（修了 `fallbackRecolor` 跳过 currentColor 的旧问题）；需 ReactNode 语义的图标用 `<Icon>`。
+> **string 型 prop 主题取舍**：`useIcon(src, {color?})` 不传 `color` → 跟随主题文本色翻转（light `#191919`/dark `#DFDFDF`），主题切换瞬时重烘焙无闪烁；Button 彩色 status（primary/risk 固定白文本）**必须**传 `color:'#fff'`（bg 不翻转，light/dark 两套都对；**不传则烘成 surface 文本色 `#191919`/`#DFDFDF` 落在彩色底上=深图标彩色底，错**）。lucide string 位用 `useIcon(path)` 烘色后不再黑（修了 `fallbackRecolor` 跳过 currentColor 的旧问题）；需 ReactNode 语义的图标用 `<Icon>`。
 
 ## `<Icon>` API（统一组件，ReactNode 位 / 独立调用点）
 
@@ -93,7 +93,7 @@ function FilesButton() {
   return <Button text="文件" leftIcon={leftIcon} />;
 }
 
-// Button 彩色 status（primary）——传 color，light/dark 两套主题都对
+// Button 彩色 status（primary/risk 固定白文本）——必须传 color:'#fff'（不传烘 surface 文本色落彩色底=深图标）
 function PrimaryButton() {
   const leftIcon = useIcon('ic_public_files', { color: '#fff', size: 16 });
   return <Button text="文件" status="primary" leftIcon={leftIcon} />;
@@ -206,17 +206,22 @@ const options = [
 ### 第二类·string 型（Button.leftIcon）——两类都用 `useIcon`
 
 ```jsx
-// lucide（路径 → useIcon 烘色，主题响应式）
+// lucide default 按钮（路径 → useIcon 烘色，跟随主题文本色）
 function UploadButton() {
   const leftIcon = useIcon('/uploads/icons/upload.svg', { size: 16 });
   return <Button text="上传" leftIcon={leftIcon} />;
 }
-// IconPlus（跟随主题）
+// lucide + Button primary（固定白文本，必须传 color:'#fff'）
+function PrimaryUploadButton() {
+  const leftIcon = useIcon('/uploads/icons/upload.svg', { size: 16, color: '#fff' });
+  return <Button text="上传" status="primary" leftIcon={leftIcon} />;
+}
+// IconPlus default（跟随主题）
 function FilesButton() {
   const leftIcon = useIcon('ic_public_files', { type: 'filled', size: 16 });
   return <Button text="文件" leftIcon={leftIcon} />;
 }
-// IconPlus + Button primary（传 color）
+// IconPlus + Button primary（必须传 color:'#fff'）
 function PrimaryFilesButton() {
   const leftIcon = useIcon('ic_public_files', { color: '#fff', size: 16 });
   return <Button text="文件" status="primary" leftIcon={leftIcon} />;
@@ -244,7 +249,7 @@ function PrimaryFilesButton() {
 4. **ReactNode 型 icon prop 只收 React 元素**：两类都用 `<Icon src=... type?/>`；**不要塞字符串**。
 5. **variant 透传**：源 `<IconPlus variant>` → `<Icon type>` / `useIcon type`（`ICON_TYPE_TO_STYLE` 别名 two-tone/circle/square 直接收）；默认 `lined` 可省。
 6. **interactiveProps 必须原样透传**：源 `<Icon>`/`<IconPlus>` 的 onClick/title/aria-*/role/tabIndex/style/className/id/data-* 逐个搬到 `<Icon>`（`iconCallSites[].interactiveProps` / `iconPlusCallSites[].interactiveProps` 是搬迁依据；具体标签文本读源文件取）。
-7. **string 位主题取舍**：`useIcon(src,{color?})` 不传 color 跟随主题文本色翻转（Button 彩色 status 传 color 如 primary→`'#fff'`）；lucide 路径经 `fallbackRecolor` 烘色不再黑。
+7. **string 位主题取舍**：`useIcon(src,{color?})` 不传 color 跟随主题文本色翻转（Button 彩色 status（primary/risk 固定白文本）必须传 `color:'#fff'`，不传则烘 surface 文本色落彩色底=深图标）；lucide 路径经 `fallbackRecolor` 烘色不再黑。
 8. **禁用**：`eview-ui/Icon`（名体系不同）、`eview-ui/SvgIcon`、`eview-ui/svg-icons/*`（废弃）、`eview-ui/IconButton`（废弃）、源 `public/shared/icon.jsx`/`icon-plus.jsx` import（不搬入，改 `@/shared/Icon`）、`@/shared/SvgIcon`（已并入 `@/shared/Icon`，不再独立存在，导入即 FAIL）、`@hui/icon-plus`（不引入）、`<IconPlus>` 组件（不要）、`useIconUrl`（已删）。check-imports.cjs 校验（SHIM_PATH_RESIDUE + EVUI_ICON_FORBIDDEN）。
 9. **IconPlus getIconInfo 接口只能在内网访问**：`<Icon src=name>` / `useIcon(name)` 运行时经 getIconInfo 接口取模板 URL，外网环境 IconPlus 图标不渲染——属预期行为，不判 FAIL；lucide 是本地 SVG 文件，内外网都能渲染。校验只看模块是否正确转换（import 路径 + 用法），不校验图标是否实际渲染。
 

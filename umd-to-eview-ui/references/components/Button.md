@@ -11,7 +11,7 @@
 | antd 写法                         | eview 写法               | 迁移要点                                                                                                                                                                                                                                                                                                                            |
 | --------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Button`（纯文字）                | `Button`                 | 文字用 `text` prop（**`string`\|`ReactNode`，支持富文本**）；**不支持 children**（antd `<Button>文字</Button>` → `<Button text="文字"/>` 或 `<Button text={<span>...</span>}/>）；`type`→`status`（`default`/`primary`/`risk`）；`size` 三档是 `small`/`normal`/`large`（**antd `middle`→`normal`**）；无 `loading`/`htmlType`/`danger`（`danger`→`status="risk"`）；处理中用 `disabled`+文案切换；`onClick(event)` 原生事件（同 antd）                  |
-| `Button icon={<Icon/>}`（带图标） | `Button` + `leftIcon`/`rightIcon` | `leftIcon`/`rightIcon` 收 **string**（图片路径 / URL / base64 字符串）——两类图标都用 `useIcon`（from `@/shared/Icon`，src 收路径或名）返回主题响应式 base64 字符串：lucide `useIcon("/uploads/icons/x.svg", {size, color?})`（`fallbackRecolor` 烘色，主题响应式，不再黑）、IconPlus `useIcon("ic_...", {type, color?, size?})`（烘焙 variant+color，不传 `color` 跟随主题文本色翻转，Button 彩色 status（primary/risk）传 `color` 如 primary→`'#fff'`，light/dark 两套都对）；见 [Icon.md](./Icon.md)。string 位渲染 `<img src>`，隔离文档，`currentColor` 经 `useIcon` 烘焙解析成主题色——需主题翻转的图标改用 ReactNode 型图标位。`leftIconProps.{leftHoverIcon,leftDisabledIcon}`、`rightIconProps.*` 同理（各传 `useIcon` base64）。源 `<Icon name>` 不要塞进 leftIcon/rightIcon（ReactNode，不渲染） |
+| `Button icon={<Icon/>}`（带图标） | `Button` + `leftIcon`/`rightIcon` | `leftIcon`/`rightIcon` 收 **string**（图片路径 / URL / base64 字符串）——两类图标都用 `useIcon`（from `@/shared/Icon`，src 收路径或名）返回主题响应式 base64 字符串：lucide `useIcon("/uploads/icons/x.svg", {size, color?})`（`fallbackRecolor` 烘色，主题响应式，不再黑）、IconPlus `useIcon("ic_...", {type, color?, size?})`（烘焙 variant+color，不传 `color` 跟随主题文本色翻转，Button 彩色 status（primary/risk 固定白文本）**必须**传 `color:'#fff'`（不传则烘成 surface 文本色 `#191919`/`#DFDFDF` 落彩色底=深图标彩色底，错），light/dark 两套都对）；见 [Icon.md](./Icon.md)。string 位渲染 `<img src>`，隔离文档，`currentColor` 经 `useIcon` 烘焙解析成主题色——需主题翻转的图标改用 ReactNode 型图标位。`leftIconProps.{leftHoverIcon,leftDisabledIcon}`、`rightIconProps.*` 同理（各传 `useIcon` base64）。源 `<Icon name>` 不要塞进 leftIcon/rightIcon（ReactNode，不渲染） |
 
 ## API
 
@@ -87,8 +87,11 @@ import Button from "eview-ui/Button";
 import { useIcon } from "@/shared/Icon";
 
 // leftIcon/rightIcon 收图片路径/URL/base64 字符串：两类图标都用 useIcon（src 收路径或名）烘焙 base64（主题响应式）
-const plusIcon = useIcon("/uploads/icons/plus.svg", { size: 16 });       // lucide：useIcon(path) 烘色，主题响应式
-const delIcon = useIcon("ic_public_delete", { size: 16 });   // IconPlus：useIcon(name) 返回 base64 字符串（不传 color 跟随主题）
+// default 按钮：图标跟随主题文本色（不传 color）；primary/risk 按钮：固定白文本，必须传 color:'#fff'（不传则烘 surface 文本色落彩色底=深图标）
+const plusIcon = useIcon("/uploads/icons/plus.svg", { size: 16 });                       // default 用：跟随主题文本色
+const plusIconWhite = useIcon("/uploads/icons/plus.svg", { size: 16, color: '#fff' });   // primary 用：固定白
+const delIcon = useIcon("ic_public_delete", { size: 16 });                               // default hover 用：跟随主题
+const delIconWhite = useIcon("ic_public_delete", { size: 16, color: '#fff' });           // risk 用：固定白
 
 <div style={{ display: "flex" }}>
   <Button
@@ -107,7 +110,7 @@ const delIcon = useIcon("ic_public_delete", { size: 16 });   // IconPlus：useIc
     tipShow="overflow"
     tipData={"Hello React"}
     status="primary"
-    rightIcon={plusIcon}
+    rightIcon={plusIconWhite}
     style={{ flex: "1", marginRight: "0.5rem" }}
   />
   <Button
@@ -121,7 +124,7 @@ const delIcon = useIcon("ic_public_delete", { size: 16 });   // IconPlus：useIc
     tipShow="overflow"
     tipData={"Hello React"}
     status="risk"
-    leftIcon={delIcon}
+    leftIcon={delIconWhite}
     style={{ flex: "1", marginRight: "0.5rem" }}
   />
 </div>
